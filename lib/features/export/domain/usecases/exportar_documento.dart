@@ -21,31 +21,43 @@ class ExportarDocumento {
   final PdfExportService pdf;
 
   Future<DocumentoEscaneado> call({
-    required Uint8List imagenProcesada,
+    required List<Uint8List> imagenesProcesadas,
     required String nombre,
     required FormatoExportacion formato,
     required FiltroImagen filtro,
   }) async {
+    if (imagenesProcesadas.isEmpty) {
+      throw ArgumentError('Se necesita al menos una imagen');
+    }
+    // JPG y PNG son un único archivo: no representan un documento con varias
+    // páginas. La presentación ya lo impide; esto es la red de seguridad.
+    if (formato != FormatoExportacion.pdf && imagenesProcesadas.length > 1) {
+      throw ArgumentError('JPG y PNG solo admiten una pagina');
+    }
+
     final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final primera = imagenesProcesadas.first;
 
     Uint8List salida;
     if (formato == FormatoExportacion.pdf) {
-      // El PDF se arma con un JPG dentro: el paquete `pdf` sólo acepta
-      // imágenes en JPEG o PNG crudo, no cualquier PNG paletizado.
-      final jpg = await imagen.codificar(
-        imagenProcesada,
-        FormatoExportacion.jpg,
-      );
-      salida = await pdf.crearPdf(jpg);
+      // El PDF se arma con JPG dentro: el paquete `pdf` sólo acepta imágenes
+      // en JPEG o PNG crudo, no cualquier PNG paletizado. Una página por
+      // imagen, conservando el orden.
+      final jpgs = <Uint8List>[];
+      for (final bytes in imagenesProcesadas) {
+        jpgs.add(await imagen.codificar(bytes, FormatoExportacion.jpg));
+      }
+      salida = await pdf.crearPdf(jpgs);
     } else {
-      salida = await imagen.codificar(imagenProcesada, formato);
+      salida = await imagen.codificar(primera, formato);
     }
 
     final rutaArchivo = await almacenamiento.guardar(
       '$id.${formato.extension}',
       salida,
     );
-    final miniatura = await imagen.miniatura(imagenProcesada);
+    // La miniatura es siempre la primera página, como en el flujo anotado.
+    final miniatura = await imagen.miniatura(primera);
     final rutaMiniatura = await almacenamiento.guardar(
       '${id}_thumb.jpg',
       miniatura,
@@ -60,6 +72,7 @@ class ExportarDocumento {
       formato: formato,
       filtro: filtro,
       tamanoBytes: salida.length,
+      paginas: imagenesProcesadas.length,
     );
     await repositorio.guardar(documento);
     return documento;

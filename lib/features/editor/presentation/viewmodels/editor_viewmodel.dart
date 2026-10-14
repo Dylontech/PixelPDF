@@ -6,31 +6,70 @@ import 'package:pixel_pvr/features/editor/data/services/image_processing_service
 import 'package:pixel_pvr/features/export/domain/usecases/exportar_documento.dart';
 import 'package:pixel_pvr/features/vault/domain/entities/documento_escaneado.dart';
 
+/// Lectura de los bytes de una página. Se inyecta para poder probar la UI sin
+/// tocar el disco; en producción lee del sistema de archivos.
+typedef LecturaArchivo = Future<Uint8List> Function(String ruta);
+
+/// Estado de una página del documento. Cada página guarda su propia imagen
+/// base, su filtro y su caché de vistas: editar una no afecta a las demás.
+class PaginaEditor {
+  PaginaEditor({required this.ruta});
+
+  String ruta;
+  Uint8List? bytesOriginales;
+  final Map<FiltroImagen, Uint8List> cache = {};
+  FiltroImagen filtro = FiltroImagen.colorOptimizado;
+
+  /// Motivo por el que esta página concreta no se pudo cargar o filtrar.
+  String? error;
+
+  Uint8List? get vista => cache[filtro];
+}
+
 class EditorViewModel extends ChangeNotifier {
   EditorViewModel({
-    required String rutaOriginal,
+    required List<String> rutas,
     required ExportarDocumento exportarDocumento,
     required ImageProcessingService procesamiento,
-  }) : _ruta = rutaOriginal,
+    LecturaArchivo? leerArchivo,
+  }) : assert(rutas.isNotEmpty, 'Se necesita al menos una pagina'),
+       _paginas = [for (final ruta in rutas) PaginaEditor(ruta: ruta)],
        _exportar = exportarDocumento,
-       _procesamiento = procesamiento;
+       _procesamiento = procesamiento,
+       _leerArchivo = leerArchivo ?? _leerDeDisco;
+
+  static Future<Uint8List> _leerDeDisco(String ruta) =>
+      File(ruta).readAsBytes();
 
   final ExportarDocumento _exportar;
   final ImageProcessingService _procesamiento;
+  final LecturaArchivo _leerArchivo;
 
-  String _ruta;
-  Uint8List? _bytesOriginales;
-  final Map<FiltroImagen, Uint8List> _cache = {};
+  final List<PaginaEditor> _paginas;
+  int _indice = 0;
+  String? _errorGlobal;
   bool _disposed = false;
 
-  FiltroImagen filtro = FiltroImagen.colorOptimizado;
   FormatoExportacion formato = FormatoExportacion.pdf;
   bool procesando = false;
   bool exportando = false;
-  String? error;
 
-  String get rutaActual => _ruta;
-  Uint8List? get vista => _cache[filtro];
+  PaginaEditor get _pagina => _paginas[_indice];
+
+  int get totalPaginas => _paginas.length;
+  int get paginaActual => _indice;
+  bool get hayAnterior => _indice > 0;
+  bool get haySiguiente => _indice < _paginas.length - 1;
+  bool get esMultipagina => _paginas.length > 1;
+
+  String get rutaActual => _pagina.ruta;
+  Uint8List? get vista => _pagina.vista;
+  FiltroImagen get filtro => _pagina.filtro;
+  String? get error => _pagina.error ?? _errorGlobal;
+
+  /// Con más de una página solo PDF puede contenerlas todas.
+  bool formatoDisponible(FormatoExportacion f) =>
+      f == FormatoExportacion.pdf || !esMultipagina;
 
   void _notificar() {
     if (!_disposed) notifyListeners();
@@ -42,70 +81,116 @@ class EditorViewModel extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> iniciar() => cargarDesdeRuta(_ruta);
+  Future<void> iniciar() => _cargarPagina(_indice);
 
-  /// Carga (o recarga tras recortar) la imagen base y reaplica el filtro.
-  /// La caché se invalida porque todos los bytes anteriores son de otra imagen.
-  Future<void> cargarDesdeRuta(String ruta) async {
-    _ruta = ruta;
-    _cache.clear();
+  /// Carga una página solo la primera vez: al navegar no se recalcula lo hecho.
+  Future<void> _cargarPagina(int indice) async {
+    final pagina = _paginas[indice];
     procesando = true;
-    error = null;
+    _errorGlobal = null;
+    pagina.error = null;
     _notificar();
     try {
-      _bytesOriginales = await File(ruta).readAsBytes();
-      await _procesar(filtro);
+      pagina.bytesOriginales = await _leerArchivo(pagina.ruta);
+      pagina.cache[pagina.filtro] = await _procesamiento.aplicarFiltro(
+        pagina.bytesOriginales!,
+        pagina.filtro,
+      );
     } catch (_) {
-      _bytesOriginales = null;
-      error = 'NO SE PUDO CARGAR LA IMAGEN';
+      pagina.bytesOriginales = null;
+      pagina.cache.clear();
+      pagina.error = 'NO SE PUDO CARGAR LA IMAGEN';
     }
     procesando = false;
     _notificar();
   }
 
+  Future<void> irPagina(int indice) async {
+    if (indice < 0 || indice >= _paginas.length || indice == _indice) return;
+    _indice = indice;
+    final pagina = _pagina;
+    if (pagina.bytesOriginales == null && pagina.error == null) {
+      await _cargarPagina(indice);
+    } else {
+      _notificar();
+    }
+  }
+
+  /// Reemplaza la imagen base de la página actual (tras recortar). La caché se
+  /// invalida porque todos los bytes anteriores son de otra imagen.
+  Future<void> cargarDesdeRuta(String ruta) async {
+    final pagina = _pagina;
+    pagina.ruta = ruta;
+    pagina.cache.clear();
+    pagina.bytesOriginales = null;
+    pagina.error = null;
+    await _cargarPagina(_indice);
+  }
+
+  /// Añade al final las rutas de una nueva sesión del escáner y salta a la
+  /// primera página nueva. Devuelve false si no había nada que agregar.
+  Future<bool> agregarRutas(List<String> rutas) async {
+    if (rutas.isEmpty) return false;
+    final primeraNueva = _paginas.length;
+    for (final ruta in rutas) {
+      _paginas.add(PaginaEditor(ruta: ruta));
+    }
+    // Un documento de varias páginas solo puede guardarse como PDF.
+    if (esMultipagina) formato = FormatoExportacion.pdf;
+    _indice = primeraNueva;
+    await _cargarPagina(_indice);
+    return true;
+  }
+
   Future<void> seleccionarFiltro(FiltroImagen nuevo) async {
-    filtro = nuevo;
-    if (_cache.containsKey(nuevo)) {
+    final pagina = _pagina;
+    pagina.filtro = nuevo;
+    pagina.error = null;
+    if (pagina.cache.containsKey(nuevo)) {
       _notificar();
       return;
     }
     procesando = true;
     _notificar();
     try {
-      await _procesar(nuevo);
+      final originales = pagina.bytesOriginales;
+      if (originales == null) throw StateError('No hay imagen cargada');
+      pagina.cache[nuevo] = await _procesamiento.aplicarFiltro(
+        originales,
+        nuevo,
+      );
     } catch (_) {
-      error = 'ERROR AL APLICAR EL FILTRO';
+      pagina.error = 'ERROR AL APLICAR EL FILTRO';
     }
     procesando = false;
     _notificar();
   }
 
   void seleccionarFormato(FormatoExportacion nuevo) {
+    if (!formatoDisponible(nuevo)) return;
     formato = nuevo;
     _notificar();
   }
 
-  Future<void> _procesar(FiltroImagen f) async {
-    final originales = _bytesOriginales;
-    if (originales == null) throw StateError('No hay imagen cargada');
-    _cache[f] = await _procesamiento.aplicarFiltro(originales, f);
-  }
-
   Future<DocumentoEscaneado?> exportar() async {
-    final bytes = vista;
-    if (bytes == null) return null;
+    final vistas = <Uint8List>[];
+    for (final pagina in _paginas) {
+      final bytes = pagina.vista;
+      if (bytes == null) return null; // alguna página aún no está lista
+      vistas.add(bytes);
+    }
     exportando = true;
-    error = null;
+    _errorGlobal = null;
     _notificar();
     try {
       return await _exportar(
-        imagenProcesada: bytes,
+        imagenesProcesadas: vistas,
         nombre: nombreAutomatico(DateTime.now()),
         formato: formato,
-        filtro: filtro,
+        filtro: _paginas.first.filtro,
       );
     } catch (_) {
-      error = 'NO SE PUDO EXPORTAR';
+      _errorGlobal = 'NO SE PUDO EXPORTAR';
       return null;
     } finally {
       exportando = false;

@@ -117,10 +117,12 @@ class VaultPage extends StatelessWidget {
     final vault = context.read<VaultViewModel>();
 
     try {
-      final ruta = await escaner.capturar();
-      if (ruta == null) return; // el usuario canceló: no es un error
+      final rutas = await escaner.capturar();
+      if (rutas == null || rutas.isEmpty) return; // el usuario canceló
       await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => EditorPage(rutaImagen: ruta)),
+        MaterialPageRoute<void>(
+          builder: (_) => EditorPage(rutasImagen: rutas),
+        ),
       );
       await vault.cargar();
     } on EscanerExcepcion catch (e) {
@@ -322,7 +324,9 @@ class _TarjetaDocumento extends StatelessWidget {
       titulo: 'OPCIONES',
       colorTitulo: PixelColors.cian,
       mensaje:
-          '${doc.nombre}\n${doc.formato.etiqueta} · ${formatearTamano(doc.tamanoBytes)}',
+          '${doc.nombre}\n'
+          '${doc.formato.etiqueta} · ${formatearTamano(doc.tamanoBytes)}'
+          '${doc.paginas > 1 ? ' · ${doc.paginas} PAG' : ''}',
       acciones: [
         PixelButton(
           label: 'ANOTAR',

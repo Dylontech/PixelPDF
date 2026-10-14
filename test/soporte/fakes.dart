@@ -103,24 +103,27 @@ class FakeImageProcessingService extends ImageProcessingService {
 
 class FakePdfExportService extends PdfExportService {
   int llamadas = 0;
-  final List<int> ultimoJpgRecibido = [];
+
+  /// Todos los JPG que recibió el generador (una entrada por página).
+  List<List<int>> paginasRecibidas = const [];
 
   @override
-  Future<Uint8List> crearPdf(Uint8List jpgBytes) async {
+  Future<Uint8List> crearPdf(List<Uint8List> jpgBytes) async {
     llamadas++;
-    ultimoJpgRecibido
-      ..clear()
-      ..addAll(jpgBytes);
+    paginasRecibidas = [for (final p in jpgBytes) [...p]];
     // Cabecera "%PDF" para que el tamaño sea reconocible: 4 bytes.
     return Uint8List.fromList([0x25, 0x50, 0x44, 0x46]);
   }
 }
 
 class FakeEscanerService implements EscanerService {
-  FakeEscanerService({this.ruta, this.error});
+  FakeEscanerService({this.ruta, this.rutas, this.error});
 
-  /// Ruta que devuelve el escáner (null equivale a "el usuario canceló").
+  /// Ruta única que devuelve el escáner (null equivale a "el usuario canceló").
   final String? ruta;
+
+  /// Varias rutas, para probar la captura multipágina.
+  final List<String>? rutas;
 
   /// Si se indica, `capturar` lo lanza.
   final Object? error;
@@ -128,10 +131,12 @@ class FakeEscanerService implements EscanerService {
   int llamadas = 0;
 
   @override
-  Future<String?> capturar() async {
+  Future<List<String>?> capturar() async {
     llamadas++;
     if (error != null) throw error!;
-    return ruta;
+    if (rutas != null) return rutas;
+    if (ruta != null) return [ruta!];
+    return null;
   }
 }
 

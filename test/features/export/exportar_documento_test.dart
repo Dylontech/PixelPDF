@@ -27,7 +27,7 @@ void main() {
   });
 
   Future<DocumentoEscaneado> exportar(FormatoExportacion formato) => caso(
-    imagenProcesada: Uint8List.fromList([1, 2, 3]),
+    imagenesProcesadas: [Uint8List.fromList([1, 2, 3])],
     nombre: 'SCAN_20261012_1930',
     formato: formato,
     filtro: FiltroImagen.blancoNegro,
@@ -39,11 +39,14 @@ void main() {
 
       expect(pdf.llamadas, 1);
       // El JPG que recibe el PDF es el resultado de codificar(..., jpg).
-      expect(pdf.ultimoJpgRecibido, [1, 2, 3, 0xAA]);
+      expect(pdf.paginasRecibidas, [
+        [1, 2, 3, 0xAA],
+      ]);
       expect(doc.rutaArchivo, endsWith('.pdf'));
       expect(doc.rutaMiniatura, endsWith('_thumb.jpg'));
       expect(doc.formato, FormatoExportacion.pdf);
       expect(doc.filtro, FiltroImagen.blancoNegro);
+      expect(doc.paginas, 1);
       expect(doc.tamanoBytes, 4); // los que devolvió el generador de PDF falso
       expect(doc.nombre, 'SCAN_20261012_1930');
       expect(repo.documentos, hasLength(1));
@@ -90,6 +93,44 @@ void main() {
         dos.creadoEn.difference(DateTime.now()).inMinutes.abs(),
         lessThan(1),
       );
+    });
+
+    test('en PDF con varias páginas añade una por imagen y las registra', (
+      ) async {
+      final doc = await caso(
+        imagenesProcesadas: [
+          Uint8List.fromList([1]),
+          Uint8List.fromList([2, 2]),
+        ],
+        nombre: 'SCAN_MULTI',
+        formato: FormatoExportacion.pdf,
+        filtro: FiltroImagen.colorOptimizado,
+      );
+
+      expect(pdf.llamadas, 1);
+      expect(pdf.paginasRecibidas, [
+        [1, 0xAA],
+        [2, 2, 0xAA],
+      ]);
+      expect(doc.paginas, 2);
+      // La miniatura sale de la primera página (bytes sin recomprimir).
+      expect(imagen.bytesMiniatura, [1]);
+    });
+
+    test('JPG y PNG rechazan un documento de varias páginas', () async {
+      await expectLater(
+        caso(
+          imagenesProcesadas: [
+            Uint8List.fromList([1]),
+            Uint8List.fromList([2]),
+          ],
+          nombre: 'SCAN_MULTI',
+          formato: FormatoExportacion.jpg,
+          filtro: FiltroImagen.colorOptimizado,
+        ),
+        throwsArgumentError,
+      );
+      expect(repo.documentos, isEmpty);
     });
   });
 }

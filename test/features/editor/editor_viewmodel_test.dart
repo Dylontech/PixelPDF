@@ -15,7 +15,7 @@ void main() {
   late EditorViewModel vm;
 
   EditorViewModel crear(String ruta) => EditorViewModel(
-    rutaOriginal: ruta,
+    rutas: [ruta],
     exportarDocumento: ExportarDocumento(
       repositorio: FakeDocumentoRepository(),
       almacenamiento: FakeFileStorageService(),
@@ -124,6 +124,87 @@ void main() {
     test('exportar sin imagen cargada no hace nada', () async {
       expect(await vm.exportar(), isNull);
       expect(vm.exportando, isFalse);
+    });
+
+    test('agregarRutas suma páginas al final y salta a la primera nueva', () async {
+      await vm.iniciar();
+
+      final agregado = await vm.agregarRutas([imagenB.path]);
+
+      expect(agregado, isTrue);
+      expect(vm.totalPaginas, 2);
+      expect(vm.esMultipagina, isTrue);
+      expect(vm.paginaActual, 1);
+      expect(vm.rutaActual, imagenB.path);
+    });
+
+    test('agregarRutas vacío no cambia nada', () async {
+      await vm.iniciar();
+
+      expect(await vm.agregarRutas(const []), isFalse);
+      expect(vm.totalPaginas, 1);
+    });
+
+    test('con varias páginas el formato queda en PDF', () async {
+      await vm.iniciar();
+      vm.seleccionarFormato(FormatoExportacion.png);
+
+      await vm.agregarRutas([imagenB.path]);
+
+      expect(vm.formato, FormatoExportacion.pdf);
+    });
+
+    test('con varias páginas JPG y PNG dejan de estar disponibles', () async {
+      await vm.iniciar();
+      await vm.agregarRutas([imagenB.path]);
+
+      expect(vm.formatoDisponible(FormatoExportacion.jpg), isFalse);
+      expect(vm.formatoDisponible(FormatoExportacion.png), isFalse);
+      expect(vm.formatoDisponible(FormatoExportacion.pdf), isTrue);
+
+      vm.seleccionarFormato(FormatoExportacion.png);
+      expect(vm.formato, FormatoExportacion.pdf);
+    });
+
+    test('el filtro es independiente en cada página', () async {
+      await vm.iniciar();
+      await vm.seleccionarFiltro(FiltroImagen.blancoNegro);
+
+      await vm.agregarRutas([imagenB.path]); // página 2 con filtro por defecto
+      expect(vm.filtro, FiltroImagen.colorOptimizado);
+
+      await vm.irPagina(0);
+      expect(vm.filtro, FiltroImagen.blancoNegro);
+    });
+
+    test('navegar no recalcula una página ya cargada', () async {
+      await vm.iniciar();
+      await vm.agregarRutas([imagenB.path]);
+      final antes = procesamiento.filtrosAplicados;
+
+      await vm.irPagina(0);
+      await vm.irPagina(1);
+
+      expect(procesamiento.filtrosAplicados, antes);
+    });
+
+    test('exportar un documento de varias páginas usa todas en PDF', () async {
+      await vm.iniciar();
+      await vm.agregarRutas([imagenB.path]);
+
+      final doc = await vm.exportar();
+
+      expect(doc, isNotNull);
+      expect(doc!.paginas, 2);
+      expect(doc.formato, FormatoExportacion.pdf);
+    });
+
+    test('una página que no se pudo cargar impide exportar', () async {
+      await vm.iniciar();
+      await vm.agregarRutas(['${temporal.path}/no-existe.jpg']);
+
+      expect(vm.vista, isNull);
+      expect(await vm.exportar(), isNull);
     });
   });
 }

@@ -5,8 +5,9 @@ import 'package:flutter/services.dart'
 /// Abstracción del escáner: permite cambiar el motor (ML Kit, OpenCV, etc.)
 /// sin afectar presentación ni dominio.
 abstract class EscanerService {
-  /// Devuelve la ruta de la imagen recortada o null si el usuario cancela.
-  Future<String?> capturar();
+  /// Devuelve las rutas de las imágenes recortadas, en orden, o null si el
+  /// usuario cancela. Cada ruta es una página del mismo documento.
+  Future<List<String>?> capturar();
 }
 
 /// Error del escáner ya traducido a algo que la UI puede explicar.
@@ -24,16 +25,21 @@ class EscanerExcepcion implements Exception {
 /// automática de bordes, corrección de perspectiva y recorte, con ajuste
 /// manual de esquinas dentro de su propia interfaz.
 class NativoEscanerService implements EscanerService {
+  /// Tope de páginas por sesión de escaneo. Android aplica el límite mientras
+  /// se captura; iOS descarta el exceso. En la práctica son "todas las que
+  /// quiera el usuario" sin dejar el valor abierto a infinito.
+  static const int maxPaginasPorEscaneo = 100;
+
   @override
-  Future<String?> capturar() async {
+  Future<List<String>?> capturar() async {
     try {
       final rutas = await CunningDocumentScanner.getPictures(
-        noOfPages: 1,
+        noOfPages: maxPaginasPorEscaneo,
         // `isGalleryImportAllowed` está deprecado desde 2.5.0.
         scannerSource: ScannerSource.cameraAndGallery,
       );
       if (rutas == null || rutas.isEmpty) return null;
-      return rutas.first;
+      return rutas;
     } on ArgumentError catch (e) {
       throw EscanerExcepcion('Argumentos inválidos del escáner: $e');
     } on CunningDocumentScannerException catch (e) {
