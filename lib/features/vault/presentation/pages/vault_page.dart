@@ -120,9 +120,7 @@ class VaultPage extends StatelessWidget {
       final rutas = await escaner.capturar();
       if (rutas == null || rutas.isEmpty) return; // el usuario canceló
       await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => EditorPage(rutasImagen: rutas),
-        ),
+        MaterialPageRoute<void>(builder: (_) => EditorPage(rutasImagen: rutas)),
       );
       await vault.cargar();
     } on EscanerExcepcion catch (e) {
@@ -348,6 +346,36 @@ class _TarjetaDocumento extends StatelessWidget {
                 ),
               ),
             );
+          },
+        ),
+        PixelButton(
+          label: 'GUARDAR EN DISPOSITIVO',
+          icon: Icons.download,
+          color: PixelColors.amarillo,
+          onPressed: () async {
+            final archivos = context.read<ArchivosService>();
+            final messenger = ScaffoldMessenger.of(context);
+            Navigator.of(context).pop();
+            try {
+              final guardado = await archivos.guardar(
+                nombre: doc.nombre,
+                bytes: await File(doc.rutaArchivo).readAsBytes(),
+                extension: doc.formato.extension,
+              );
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    guardado
+                        ? 'ARCHIVO GUARDADO EN EL DISPOSITIVO'
+                        : 'GUARDADO CANCELADO',
+                  ),
+                ),
+              );
+            } catch (_) {
+              messenger.showSnackBar(
+                const SnackBar(content: Text('NO SE PUDO GUARDAR EL ARCHIVO')),
+              );
+            }
           },
         ),
         PixelButton(

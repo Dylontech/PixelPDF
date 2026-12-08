@@ -69,11 +69,16 @@ class LienzoAnotaciones extends StatelessWidget {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onSeleccionar(null),
-                      child: Image.memory(
-                        pagina.png,
-                        fit: BoxFit.fill,
-                        gaplessPlayback: true,
-                        filterQuality: FilterQuality.medium,
+                      // El papel de la página es blanco: sin esto, cualquier
+                      // transparencia de la imagen deja ver el marco negro.
+                      child: ColoredBox(
+                        color: Colors.white,
+                        child: Image.memory(
+                          pagina.png,
+                          fit: BoxFit.fill,
+                          gaplessPlayback: true,
+                          filterQuality: FilterQuality.medium,
+                        ),
                       ),
                     ),
                   ),

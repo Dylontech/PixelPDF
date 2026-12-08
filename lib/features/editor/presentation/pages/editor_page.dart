@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pixel_pvr/core/services/archivos_service.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:pixel_pvr/core/services/compartir_service.dart';
 import 'package:pixel_pvr/core/theme/pixel_colors.dart';
@@ -88,6 +89,49 @@ class _EditorView extends StatelessWidget {
   }
 
   Future<void> _guardar(BuildContext context, EditorViewModel vm) async {
+    final destino = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('GUARDAR EN'),
+        content: const Text(
+          'Elige donde guardar el archivo en el formato seleccionado.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('VAULT'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('DISPOSITIVO'),
+          ),
+        ],
+      ),
+    );
+    if (destino == null || !context.mounted) return;
+    if (destino) {
+      final archivos = context.read<ArchivosService>();
+      final resultado = await vm.guardarDispositivo(
+        (bytes, formato) => archivos.guardar(
+          nombre: nombreAutomatico(DateTime.now()),
+          bytes: bytes,
+          extension: formato.extension,
+        ),
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            resultado == true
+                ? 'ARCHIVO GUARDADO EN EL DISPOSITIVO'
+                : resultado == false
+                ? 'GUARDADO CANCELADO'
+                : vm.error ?? 'NO SE PUDO GUARDAR',
+          ),
+        ),
+      );
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final compartir = context.read<CompartirService>();
@@ -259,6 +303,75 @@ class _EditorView extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+
+            TextButton.icon(
+              icon: const Icon(Icons.tune),
+              label: const Text('EDITAR FILTRO'),
+              onPressed: ocupado || vm.vista == null
+                  ? null
+                  : () async {
+                      var brillo = vm.brillo;
+                      var contraste = vm.contraste;
+                      final aplicar = await showDialog<bool>(
+                        context: context,
+                        builder: (c) => StatefulBuilder(
+                          builder: (c, actualizar) => AlertDialog(
+                            title: const Text('AJUSTAR FILTRO'),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('Brillo: ${(brillo * 100).round()}%'),
+                                Slider(
+                                  value: brillo,
+                                  min: 0.5,
+                                  max: 1.5,
+                                  divisions: 20,
+                                  onChanged: (v) =>
+                                      actualizar(() => brillo = v),
+                                ),
+                                Text(
+                                  'Contraste: ${(contraste * 100).round()}%',
+                                ),
+                                Slider(
+                                  value: contraste,
+                                  min: 0.5,
+                                  max: 2,
+                                  divisions: 30,
+                                  onChanged: (v) =>
+                                      actualizar(() => contraste = v),
+                                ),
+                              ],
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => actualizar(() {
+                                  brillo = 1;
+                                  contraste = 1;
+                                }),
+                                child: const Text('RESTABLECER'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(c, false),
+                                child: const Text('CANCELAR'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(c, true),
+                                child: const Text('APLICAR'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (aplicar == true && context.mounted) {
+                        await vm.ajustar(brillo, contraste);
+                        if (context.mounted && vm.error != null) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(vm.error!)));
+                        }
+                      }
+                    },
             ),
 
             // Formato

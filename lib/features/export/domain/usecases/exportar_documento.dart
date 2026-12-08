@@ -38,19 +38,7 @@ class ExportarDocumento {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final primera = imagenesProcesadas.first;
 
-    Uint8List salida;
-    if (formato == FormatoExportacion.pdf) {
-      // El PDF se arma con JPG dentro: el paquete `pdf` sólo acepta imágenes
-      // en JPEG o PNG crudo, no cualquier PNG paletizado. Una página por
-      // imagen, conservando el orden.
-      final jpgs = <Uint8List>[];
-      for (final bytes in imagenesProcesadas) {
-        jpgs.add(await imagen.codificar(bytes, FormatoExportacion.jpg));
-      }
-      salida = await pdf.crearPdf(jpgs);
-    } else {
-      salida = await imagen.codificar(primera, formato);
-    }
+    final salida = await generar(imagenesProcesadas, formato);
 
     final rutaArchivo = await almacenamiento.guardar(
       '$id.${formato.extension}',
@@ -76,5 +64,31 @@ class ExportarDocumento {
     );
     await repositorio.guardar(documento);
     return documento;
+  }
+
+  Future<Uint8List> generar(
+    List<Uint8List> imagenesProcesadas,
+    FormatoExportacion formato,
+  ) async {
+    if (imagenesProcesadas.isEmpty ||
+        (formato != FormatoExportacion.pdf && imagenesProcesadas.length > 1)) {
+      throw ArgumentError('JPG y PNG solo admiten una pagina');
+    }
+    final primera = imagenesProcesadas.first;
+    Uint8List salida;
+    if (formato == FormatoExportacion.pdf) {
+      // El PDF se arma con JPG dentro: el paquete `pdf` sólo acepta imágenes
+      // en JPEG o PNG crudo, no cualquier PNG paletizado. Una página por
+      // imagen, conservando el orden.
+      final jpgs = <Uint8List>[];
+      for (final bytes in imagenesProcesadas) {
+        jpgs.add(await imagen.codificar(bytes, FormatoExportacion.jpg));
+      }
+      salida = await pdf.crearPdf(jpgs);
+    } else {
+      salida = await imagen.codificar(primera, formato);
+    }
+
+    return salida;
   }
 }

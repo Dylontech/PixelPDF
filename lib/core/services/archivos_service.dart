@@ -14,6 +14,24 @@ class ArchivoElegido {
 class ArchivosService {
   const ArchivosService();
 
+  Future<bool> guardar({
+    required String nombre,
+    required Uint8List bytes,
+    required String extension,
+  }) async {
+    final uri = await FilePicker.saveFile(
+      fileName: '$nombre.$extension',
+      bytes: bytes,
+      mimeType: extension == 'pdf'
+          ? 'application/pdf'
+          : extension == 'jpg'
+          ? 'image/jpeg'
+          : 'image/png',
+      dialogTitle: 'Guardar en el dispositivo',
+    );
+    return uri != null;
+  }
+
   /// Devuelve `null` si el usuario cancela la selección.
   Future<ArchivoElegido?> elegir({
     required List<String> extensiones,

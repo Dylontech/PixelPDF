@@ -36,6 +36,17 @@ class PdfAnotadoService {
           margin: pw.EdgeInsets.zero,
           build: (_) => pw.Stack(
             children: [
+              // Papel blanco: la página se ve blanca en cualquier lector,
+              // aunque la imagen de la página traiga transparencia.
+              pw.Positioned(
+                left: 0,
+                top: 0,
+                child: pw.Container(
+                  width: anchoPaginaPt,
+                  height: altoPt,
+                  color: PdfColors.white,
+                ),
+              ),
               pw.Positioned(
                 left: 0,
                 top: 0,

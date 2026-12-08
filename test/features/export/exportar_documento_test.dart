@@ -27,7 +27,9 @@ void main() {
   });
 
   Future<DocumentoEscaneado> exportar(FormatoExportacion formato) => caso(
-    imagenesProcesadas: [Uint8List.fromList([1, 2, 3])],
+    imagenesProcesadas: [
+      Uint8List.fromList([1, 2, 3]),
+    ],
     nombre: 'SCAN_20261012_1930',
     formato: formato,
     filtro: FiltroImagen.blancoNegro,
@@ -95,27 +97,29 @@ void main() {
       );
     });
 
-    test('en PDF con varias páginas añade una por imagen y las registra', (
-      ) async {
-      final doc = await caso(
-        imagenesProcesadas: [
-          Uint8List.fromList([1]),
-          Uint8List.fromList([2, 2]),
-        ],
-        nombre: 'SCAN_MULTI',
-        formato: FormatoExportacion.pdf,
-        filtro: FiltroImagen.colorOptimizado,
-      );
+    test(
+      'en PDF con varias páginas añade una por imagen y las registra',
+      () async {
+        final doc = await caso(
+          imagenesProcesadas: [
+            Uint8List.fromList([1]),
+            Uint8List.fromList([2, 2]),
+          ],
+          nombre: 'SCAN_MULTI',
+          formato: FormatoExportacion.pdf,
+          filtro: FiltroImagen.colorOptimizado,
+        );
 
-      expect(pdf.llamadas, 1);
-      expect(pdf.paginasRecibidas, [
-        [1, 0xAA],
-        [2, 2, 0xAA],
-      ]);
-      expect(doc.paginas, 2);
-      // La miniatura sale de la primera página (bytes sin recomprimir).
-      expect(imagen.bytesMiniatura, [1]);
-    });
+        expect(pdf.llamadas, 1);
+        expect(pdf.paginasRecibidas, [
+          [1, 0xAA],
+          [2, 2, 0xAA],
+        ]);
+        expect(doc.paginas, 2);
+        // La miniatura sale de la primera página (bytes sin recomprimir).
+        expect(imagen.bytesMiniatura, [1]);
+      },
+    );
 
     test('JPG y PNG rechazan un documento de varias páginas', () async {
       await expectLater(

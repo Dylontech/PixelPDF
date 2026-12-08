@@ -15,6 +15,9 @@ typedef LecturaArchivo = Future<Uint8List> Function(String ruta);
 class PaginaEditor {
   PaginaEditor({required this.ruta});
 
+  double brillo = 1;
+  double contraste = 1;
+  Uint8List? ajustada;
   String ruta;
   Uint8List? bytesOriginales;
   final Map<FiltroImagen, Uint8List> cache = {};
@@ -23,7 +26,7 @@ class PaginaEditor {
   /// Motivo por el que esta página concreta no se pudo cargar o filtrar.
   String? error;
 
-  Uint8List? get vista => cache[filtro];
+  Uint8List? get vista => ajustada ?? cache[filtro];
 }
 
 class EditorViewModel extends ChangeNotifier {
@@ -61,6 +64,29 @@ class EditorViewModel extends ChangeNotifier {
   bool get hayAnterior => _indice > 0;
   bool get haySiguiente => _indice < _paginas.length - 1;
   bool get esMultipagina => _paginas.length > 1;
+
+  double get brillo => _pagina.brillo;
+  double get contraste => _pagina.contraste;
+
+  Future<void> ajustar(double brillo, double contraste) async {
+    if (procesando || exportando) return;
+    final pagina = _pagina;
+    final base = pagina.cache[pagina.filtro];
+    if (base == null) return;
+    procesando = true;
+    _notificar();
+    try {
+      pagina.ajustada = await _procesamiento.ajustar(base, brillo, contraste);
+      pagina.brillo = brillo;
+      pagina.contraste = contraste;
+      pagina.error = null;
+    } catch (_) {
+      pagina.error = 'NO SE PUDIERON APLICAR LOS AJUSTES';
+    } finally {
+      procesando = false;
+      _notificar();
+    }
+  }
 
   String get rutaActual => _pagina.ruta;
   Uint8List? get vista => _pagina.vista;
@@ -120,6 +146,8 @@ class EditorViewModel extends ChangeNotifier {
   /// invalida porque todos los bytes anteriores son de otra imagen.
   Future<void> cargarDesdeRuta(String ruta) async {
     final pagina = _pagina;
+    pagina.ajustada = null;
+    pagina.brillo = pagina.contraste = 1;
     pagina.ruta = ruta;
     pagina.cache.clear();
     pagina.bytesOriginales = null;
@@ -144,6 +172,8 @@ class EditorViewModel extends ChangeNotifier {
 
   Future<void> seleccionarFiltro(FiltroImagen nuevo) async {
     final pagina = _pagina;
+    pagina.ajustada = null;
+    pagina.brillo = pagina.contraste = 1;
     pagina.filtro = nuevo;
     pagina.error = null;
     if (pagina.cache.containsKey(nuevo)) {
@@ -172,17 +202,51 @@ class EditorViewModel extends ChangeNotifier {
     _notificar();
   }
 
-  Future<DocumentoEscaneado?> exportar() async {
+  Future<List<Uint8List>?> _vistas() async {
+    for (var i = 0; i < _paginas.length; i++) {
+      if (_paginas[i].bytesOriginales == null && _paginas[i].error == null) {
+        await _cargarPagina(i);
+      }
+    }
     final vistas = <Uint8List>[];
     for (final pagina in _paginas) {
       final bytes = pagina.vista;
       if (bytes == null) return null; // alguna página aún no está lista
       vistas.add(bytes);
     }
+    return vistas;
+  }
+
+  Future<bool?> guardarDispositivo(
+    Future<bool> Function(Uint8List, FormatoExportacion) guardar,
+  ) async {
+    if (procesando || exportando) return null;
     exportando = true;
     _errorGlobal = null;
     _notificar();
     try {
+      final vistas = await _vistas();
+      if (vistas == null) throw StateError('Hay paginas sin cargar');
+      return await guardar(await _exportar.generar(vistas, formato), formato);
+    } catch (_) {
+      _errorGlobal = 'NO SE PUDO GUARDAR EN EL DISPOSITIVO';
+      return null;
+    } finally {
+      exportando = false;
+      _notificar();
+    }
+  }
+
+  Future<DocumentoEscaneado?> exportar() async {
+    if (procesando || exportando || _pagina.bytesOriginales == null) {
+      return null;
+    }
+    exportando = true;
+    _errorGlobal = null;
+    _notificar();
+    try {
+      final vistas = await _vistas();
+      if (vistas == null) throw StateError('Hay paginas sin cargar');
       return await _exportar(
         imagenesProcesadas: vistas,
         nombre: nombreAutomatico(DateTime.now()),

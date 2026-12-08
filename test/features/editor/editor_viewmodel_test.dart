@@ -41,6 +41,59 @@ void main() {
   tearDown(() => vm.dispose());
 
   group('EditorViewModel', () {
+    test('exporta paginas que aun no se han visitado', () async {
+      final multiple = EditorViewModel(
+        rutas: [imagenA.path, imagenB.path],
+        exportarDocumento: ExportarDocumento(
+          repositorio: FakeDocumentoRepository(),
+          almacenamiento: FakeFileStorageService(),
+          imagen: procesamiento,
+          pdf: FakePdfExportService(),
+        ),
+        procesamiento: procesamiento,
+      );
+      await multiple.iniciar();
+      expect((await multiple.exportar())?.paginas, 2);
+      multiple.dispose();
+    });
+
+    test('guardar al dispositivo no registra archivos en el vault', () async {
+      final repo = FakeDocumentoRepository();
+      final disco = FakeFileStorageService();
+      final editor = EditorViewModel(
+        rutas: [imagenA.path],
+        exportarDocumento: ExportarDocumento(
+          repositorio: repo,
+          almacenamiento: disco,
+          imagen: procesamiento,
+          pdf: FakePdfExportService(),
+        ),
+        procesamiento: procesamiento,
+      );
+      await editor.iniciar();
+      editor.seleccionarFormato(FormatoExportacion.png);
+      expect(
+        await editor.guardarDispositivo((bytes, formato) async {
+          expect(bytes, isNotEmpty);
+          expect(formato, FormatoExportacion.png);
+          return true;
+        }),
+        isTrue,
+      );
+      expect(repo.documentos, isEmpty);
+      expect(disco.guardados, isEmpty);
+      expect(await editor.guardarDispositivo((_, _) async => false), isFalse);
+      expect(
+        await editor.guardarDispositivo(
+          (_, _) async => throw StateError('fallo'),
+        ),
+        isNull,
+      );
+      expect(editor.exportando, isFalse);
+      expect(editor.error, isNotNull);
+      editor.dispose();
+    });
+
     test('iniciar carga la imagen y aplica el filtro por defecto', () async {
       await vm.iniciar();
 
@@ -126,17 +179,20 @@ void main() {
       expect(vm.exportando, isFalse);
     });
 
-    test('agregarRutas suma páginas al final y salta a la primera nueva', () async {
-      await vm.iniciar();
+    test(
+      'agregarRutas suma páginas al final y salta a la primera nueva',
+      () async {
+        await vm.iniciar();
 
-      final agregado = await vm.agregarRutas([imagenB.path]);
+        final agregado = await vm.agregarRutas([imagenB.path]);
 
-      expect(agregado, isTrue);
-      expect(vm.totalPaginas, 2);
-      expect(vm.esMultipagina, isTrue);
-      expect(vm.paginaActual, 1);
-      expect(vm.rutaActual, imagenB.path);
-    });
+        expect(agregado, isTrue);
+        expect(vm.totalPaginas, 2);
+        expect(vm.esMultipagina, isTrue);
+        expect(vm.paginaActual, 1);
+        expect(vm.rutaActual, imagenB.path);
+      },
+    );
 
     test('agregarRutas vacío no cambia nada', () async {
       await vm.iniciar();

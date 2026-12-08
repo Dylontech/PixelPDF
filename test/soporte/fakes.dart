@@ -110,7 +110,9 @@ class FakePdfExportService extends PdfExportService {
   @override
   Future<Uint8List> crearPdf(List<Uint8List> jpgBytes) async {
     llamadas++;
-    paginasRecibidas = [for (final p in jpgBytes) [...p]];
+    paginasRecibidas = [
+      for (final p in jpgBytes) [...p],
+    ];
     // Cabecera "%PDF" para que el tamaño sea reconocible: 4 bytes.
     return Uint8List.fromList([0x25, 0x50, 0x44, 0x46]);
   }
