@@ -5,9 +5,18 @@ import 'pixel_box.dart';
 
 /// Botón flotante con forma de botón de consola (ícono de gamepad).
 class PixelFab extends StatefulWidget {
-  const PixelFab({super.key, required this.onPressed});
+  const PixelFab({
+    super.key,
+    required this.onPressed,
+    this.icon = Icons.photo_camera,
+    this.label = 'Escanear documento',
+    this.color = PixelColors.magenta,
+  });
 
   final VoidCallback onPressed;
+  final IconData icon;
+  final String label;
+  final Color color;
 
   @override
   State<PixelFab> createState() => _PixelFabState();
@@ -20,7 +29,7 @@ class _PixelFabState extends State<PixelFab> {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Escanear documento',
+      label: widget.label,
       child: GestureDetector(
         onTapDown: (_) => setState(() => _abajo = true),
         onTapUp: (_) => setState(() => _abajo = false),
@@ -29,15 +38,15 @@ class _PixelFabState extends State<PixelFab> {
         child: Transform.translate(
           offset: _abajo ? const Offset(4, 4) : Offset.zero,
           child: PixelBox(
-            color: PixelColors.magenta,
+            color: widget.color,
             pixel: 6,
             shadow: _abajo ? 2 : 6,
             padding: EdgeInsets.zero,
-            child: const SizedBox(
+            child: SizedBox(
               width: 52,
               height: 52,
               child: Center(
-                child: Icon(Icons.photo_camera, size: 34, color: Colors.black),
+                child: Icon(widget.icon, size: 34, color: Colors.black),
               ),
             ),
           ),

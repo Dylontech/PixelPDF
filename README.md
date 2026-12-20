@@ -117,6 +117,35 @@ flutter run -d <dispositivo>   # con un teléfono conectado por USB
 
 ## Configuración de plataformas (lo que aplica el script)
 
+### Release Android con firma digital
+
+La versión release utiliza una clave propia configurada en
+`android/key.properties`. No utiliza la firma de depuración. Para preparar
+otro equipo, copia `android/key.properties.example` a `android/key.properties`
+y completa la ruta del keystore, el alias y las contraseñas.
+`storeFile` se resuelve respecto a `android/`, o puede ser una ruta absoluta.
+
+```bash
+flutter build apk --release
+flutter build appbundle --release
+```
+
+Archivos generados:
+
+- APK instalable: `build/app/outputs/flutter-apk/app-release.apk`.
+- AAB para Google Play: `build/app/outputs/bundle/release/app-release.aab`.
+
+Conserva una copia privada del keystore y de `android/key.properties`; se
+necesitan para firmar futuras versiones con la misma identidad. Ambos están
+excluidos de Git. No compartas sus contraseñas ni los incluyas en la descarga
+pública. La compilación release exige la configuración de firma.
+
+Una instalación firmada con la clave de depuración no se puede actualizar
+directamente con este APK: Android exige la misma firma para actualizarla.
+Exporta primero sus documentos si necesitas desinstalarla.
+
+### Ajustes de Android e iOS
+
 | Plataforma | Cambio | Por qué |
 |------------|--------|---------|
 | Android | `minSdk = 24` | `cunning_document_scanner` 3.x subió el mínimo a 24 (ML Kit document scanner). El `.md` decía 21 y está desactualizado. |
@@ -301,3 +330,43 @@ camino de mejora en la sección 9 de [`PIXEL_PDF_ANOTACIONES.md`](PIXEL_PDF_ANOT
 > Nota: el nombre visible de la app es **PixelPDF**; el paquete Dart sigue
 > llamándose `pixel_pvr` (renombrarlo obligaría a tocar los 25 imports, el
 > `applicationId` de Android, `MainActivity` y el bundle de iOS).
+
+### Extraer y editar texto (OCR)
+
+El icono de documento junto a la cámara abre **EDITAR TEXTO**. Permite elegir
+un documento del vault o importar PDF/JPG/PNG. El reconocimiento latino de
+ML Kit se ejecuta en el dispositivo. Toca una línea marcada para corregirla;
+puedes ampliar la página, copiar su texto o restaurar sus cambios.
+
+**GUARDAR PDF** crea una copia en el vault, conservando todas las páginas.
+Las líneas modificadas se cubren con blanco y se dibujan en negro, ajustadas
+al rectángulo detectado. Esto no conserva la tipografía original ni fondos
+coloreados; las páginas exportadas son imágenes, sin texto seleccionable.
+Revisa el resultado del OCR antes de guardar, especialmente texto inclinado,
+manuscrito o escaneos de baja resolución.
+
+Android incluye el modelo latino mediante el plugin. Para iOS/SwiftPM se
+incluye `ios/Runner/LatinOCRResources.bundle`, procedente de
+[google-mlkit-swiftpm 9.0.3](https://github.com/d-date/google-mlkit-swiftpm/releases/tag/9.0.3),
+registrado en Copy Bundle Resources con los flags de enlace requeridos por el
+plugin. La compilación iOS requiere macOS y Xcode.
+
+
+### Visor de PDF
+
+- Menú del vault → **ABRIR PDF** para leer archivos del teléfono.
+- Opciones de un documento PDF guardado → **VER PDF**.
+- Zoom con dos dedos, navegación por páginas y acceso a firma/anotaciones.
+- Android: PixelPDF responde a **Abrir con** para archivos `application/pdf`
+  (`content://` y `file://`), tanto al arrancar como con la aplicación abierta.
+  Selecciona **Siempre** si el selector del teléfono lo permite. Si otra app ya
+  es predeterminada, borra sus valores predeterminados en los ajustes del teléfono.
+  La app incluye estas instrucciones en **AJUSTES → VISOR PDF**.
+- La apertura externa está implementada en Android; en iOS se utiliza el selector
+  dentro de la app. Los PDF externos se leen sin modificar ni guardar el original
+  en el vault. La entrada desde otras apps admite hasta 64 MB. Los PDF protegidos
+  con contraseña no están soportados por este visor.
+
+Comprobación manual en Android: abrir un PDF multipágina desde Archivos con la
+app cerrada, volver a hacerlo con la app abierta, elegir Siempre si aparece,
+probar zoom y páginas, y comprobar el mensaje ante un archivo ilegible.

@@ -1,0 +1,6 @@
+# Copia este archivo a key.properties y completa los datos privados.
+# storeFile es una ruta absoluta o relativa al directorio android/.
+storeFile=release-keystore.jks
+storePassword=REEMPLAZAR
+keyAlias=pixelpdf-release
+keyPassword=REEMPLAZAR

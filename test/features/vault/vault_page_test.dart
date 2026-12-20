@@ -74,7 +74,17 @@ void main() {
 
     expect(find.text('INSERT COIN'), findsOneWidget);
     expect(find.text('PIXEL VAULT'), findsOneWidget);
-    expect(find.byType(PixelFab), findsOneWidget);
+    expect(find.byType(PixelFab), findsNWidgets(2));
+  });
+
+  testWidgets('el icono OCR abre una pantalla independiente', (tester) async {
+    await tester.pumpWidget(_app(FakeDocumentoRepository()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.document_scanner_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('EDITAR TEXTO'), findsOneWidget);
+    expect(find.text('ABRIR ARCHIVO'), findsOneWidget);
+    expect(find.text('DOCUMENTOS DEL VAULT'), findsOneWidget);
   });
 
   testWidgets('mientras carga muestra el indicador y luego el vault', (
@@ -182,7 +192,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(PixelFab));
+    await tester.tap(find.byIcon(Icons.photo_camera));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('ML Kit no disponible'), findsOneWidget);
@@ -200,7 +210,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(PixelFab));
+    await tester.tap(find.byIcon(Icons.photo_camera));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Activalo en Ajustes'), findsOneWidget);

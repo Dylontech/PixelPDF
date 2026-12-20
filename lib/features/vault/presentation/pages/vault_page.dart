@@ -1,3 +1,4 @@
+import 'package:pixel_pvr/features/viewer/presentation/visor_pdf_page.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -20,9 +21,37 @@ import 'package:pixel_pvr/features/settings/presentation/pages/ajustes_page.dart
 import 'package:pixel_pvr/features/vault/domain/entities/documento_escaneado.dart';
 import 'package:pixel_pvr/features/vault/presentation/viewmodels/vault_viewmodel.dart';
 import 'package:provider/provider.dart';
+import 'package:pixel_pvr/features/ocr/presentation/ocr_page.dart';
 
 class VaultPage extends StatelessWidget {
   const VaultPage({super.key});
+
+  Future<void> _verPdf(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final archivo = await context.read<ArchivosService>().elegir(
+        extensiones: ['pdf'],
+        titulo: 'Abrir un PDF',
+      );
+      if (archivo == null || !navigator.mounted) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => VisorPdfPage(
+            fuente: FuenteDocumento.deBytes(
+              nombre: archivo.nombre,
+              formato: FormatoEntrada.pdf,
+              bytes: archivo.bytes,
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('NO SE PUDO ABRIR EL ARCHIVO')),
+      );
+    }
+  }
 
   /// Elige un PDF del teléfono y abre la pantalla de firma y texto.
   Future<void> _firmarPdf(BuildContext context) async {
@@ -62,9 +91,18 @@ class VaultPage extends StatelessWidget {
       titulo: 'MENU',
       colorTitulo: PixelColors.cian,
       mensaje:
-          'Firma un PDF del telefono, revisa los ajustes o la informacion de '
+          'Abre o firma un PDF del telefono, revisa los ajustes o la informacion de '
           'la app.',
       acciones: [
+        PixelButton(
+          label: 'ABRIR PDF',
+          icon: Icons.picture_as_pdf,
+          color: PixelColors.cian,
+          onPressed: () {
+            Navigator.of(context).pop();
+            _verPdf(context);
+          },
+        ),
         PixelButton(
           label: 'FIRMAR UN PDF',
           icon: Icons.draw,
@@ -167,7 +205,24 @@ class VaultPage extends StatelessWidget {
           ),
         ],
       ),
-      floatingActionButton: PixelFab(onPressed: () => _escanear(context)),
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: 'Extraer y editar texto',
+            child: PixelFab(
+              icon: Icons.document_scanner_outlined,
+              label: 'Extraer y editar texto',
+              color: PixelColors.cian,
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const OcrPage())),
+            ),
+          ),
+          const SizedBox(width: 16),
+          PixelFab(onPressed: () => _escanear(context)),
+        ],
+      ),
       body: SafeArea(
         child: vm.cargando
             ? const Center(child: CircularProgressIndicator())
@@ -326,6 +381,27 @@ class _TarjetaDocumento extends StatelessWidget {
           '${doc.formato.etiqueta} · ${formatearTamano(doc.tamanoBytes)}'
           '${doc.paginas > 1 ? ' · ${doc.paginas} PAG' : ''}',
       acciones: [
+        if (doc.formato == FormatoExportacion.pdf)
+          PixelButton(
+            label: 'VER PDF',
+            icon: Icons.picture_as_pdf,
+            color: PixelColors.cian,
+            onPressed: () {
+              final navigator = Navigator.of(context);
+              navigator.pop();
+              navigator.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => VisorPdfPage(
+                    fuente: FuenteDocumento.deRuta(
+                      nombre: doc.nombre,
+                      ruta: doc.rutaArchivo,
+                      formato: FormatoEntrada.pdf,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         PixelButton(
           label: 'ANOTAR',
           icon: Icons.draw,

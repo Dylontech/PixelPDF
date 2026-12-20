@@ -6,9 +6,7 @@ import 'package:pixel_pvr/core/widgets/pixel_box.dart';
 import 'package:pixel_pvr/core/widgets/pixel_button.dart';
 import 'package:pixel_pvr/features/about/presentation/pages/acerca_de_page.dart';
 
-/// Ajustes: por ahora sólo información. Queda reservado para opciones de
-/// configuración futuras, así que no inventa preferencias que la app todavía
-/// no tiene. La firma de PDFs vive en el menú de la cabecera del vault.
+/// Información de la app y ayuda para configurar la apertura de PDF.
 class AjustesPage extends StatelessWidget {
   const AjustesPage({super.key});
 
@@ -59,7 +57,7 @@ class AjustesPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PROXIMAMENTE',
+                      'VISOR PDF',
                       style: PixelTheme.titulo(
                         size: 11,
                         color: PixelColors.textoSuave,
@@ -67,14 +65,16 @@ class AjustesPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Este espacio queda reservado para opciones de '
-                      'configuracion futuras.',
+                      'En Android, abre un PDF desde Archivos o Descargas, '
+                      'elige PixelPDF y pulsa Siempre si el telefono ofrece '
+                      'esa opcion.',
                       style: PixelTheme.cuerpo(size: 22),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Para firmar un PDF o anadir texto, usa el menu de la '
-                      'cabecera del vault.',
+                      'Si ya se abre con otra app, borra sus valores predeterminados '
+                      'en Ajustes del telefono > Aplicaciones y vuelve a abrir el PDF. '
+                      'Tambien puedes usar ABRIR PDF en el menu del vault.',
                       style: PixelTheme.cuerpo(
                         size: 20,
                         color: PixelColors.textoSuave,

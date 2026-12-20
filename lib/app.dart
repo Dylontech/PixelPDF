@@ -1,3 +1,4 @@
+import 'package:pixel_pvr/features/viewer/presentation/abrir_pdf_externo.dart';
 import 'package:flutter/material.dart';
 import 'package:pixel_pvr/core/services/archivos_service.dart';
 import 'package:pixel_pvr/core/services/compartir_service.dart';
@@ -22,8 +23,15 @@ import 'package:provider/provider.dart';
 /// Composition root: el único sitio donde los contratos se enlazan con sus
 /// implementaciones. Cambiar documentos locales por Firebase es cambiar las
 /// dos líneas del `Provider<DocumentoRepository>`.
-class PixelPvrApp extends StatelessWidget {
+class PixelPvrApp extends StatefulWidget {
   const PixelPvrApp({super.key});
+
+  @override
+  State<PixelPvrApp> createState() => _PixelPvrAppState();
+}
+
+class _PixelPvrAppState extends State<PixelPvrApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +88,9 @@ class PixelPvrApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
+        builder: (_, child) =>
+            AbrirPdfExterno(navigatorKey: _navigatorKey, child: child!),
         title: 'PixelPDF',
         debugShowCheckedModeBanner: false,
         theme: PixelTheme.build(),
