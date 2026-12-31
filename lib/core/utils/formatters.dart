@@ -11,6 +11,11 @@ String formatearTamano(int bytes) {
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
+/// Nombre válido como archivo: cambia por `_` los caracteres que Android, iOS o
+/// Windows no admiten.
+String nombreDeArchivo(String nombre) =>
+    nombre.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F]'), '_');
+
 String nombreAutomatico(DateTime d) {
   String dos(int n) => n.toString().padLeft(2, '0');
   return 'SCAN_${d.year}${dos(d.month)}${dos(d.day)}_${dos(d.hour)}${dos(d.minute)}';

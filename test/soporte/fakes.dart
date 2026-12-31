@@ -32,6 +32,7 @@ class FakeDocumentoRepository implements DocumentoRepository {
 
   bool fallaAlLeer = false;
   bool fallaAlEliminar = false;
+  bool fallaAlGuardar = false;
 
   @override
   Future<List<DocumentoEscaneado>> obtenerTodos() async {
@@ -41,8 +42,15 @@ class FakeDocumentoRepository implements DocumentoRepository {
   }
 
   @override
-  Future<void> guardar(DocumentoEscaneado documento) async =>
+  Future<void> guardar(DocumentoEscaneado documento) async {
+    if (fallaAlGuardar) throw StateError('fallo simulado de guardado');
+    final indice = documentos.indexWhere((d) => d.id == documento.id);
+    if (indice < 0) {
       documentos.add(documento);
+    } else {
+      documentos[indice] = documento;
+    }
+  }
 
   @override
   Future<void> eliminar(DocumentoEscaneado documento) async {

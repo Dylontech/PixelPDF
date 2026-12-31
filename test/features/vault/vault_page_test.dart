@@ -170,6 +170,85 @@ void main() {
     expect(find.text('INSERT COIN'), findsOneWidget);
   });
 
+  Future<void> abrirRenombrar(
+    WidgetTester tester,
+    FakeDocumentoRepository repo,
+  ) async {
+    _pantallaDeTelefono(tester);
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SCAN_20261012_1930'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('RENOMBRAR'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('RENOMBRAR cambia el nombre en la tarjeta y en el vault', (
+    tester,
+  ) async {
+    final repo = FakeDocumentoRepository(iniciales: [doc()]);
+    await abrirRenombrar(tester, repo);
+
+    await tester.enterText(find.byType(TextField), '  Contrato piso.PDF ');
+    await tester.pump();
+    await tester.tap(find.text('GUARDAR'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Contrato piso'), findsOneWidget);
+    expect(repo.documentos.single.nombre, 'Contrato piso');
+    expect(repo.documentos.single.rutaArchivo, doc().rutaArchivo);
+  });
+
+  testWidgets('no se puede dejar el nombre vacío y CANCELAR lo conserva', (
+    tester,
+  ) async {
+    final repo = FakeDocumentoRepository(iniciales: [doc()]);
+    await abrirRenombrar(tester, repo);
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    await tester.tap(find.text('GUARDAR'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.tap(find.text('CANCELAR'));
+    await tester.pumpAndSettle();
+    expect(repo.documentos.single.nombre, 'SCAN_20261012_1930');
+  });
+
+  testWidgets('si falla el renombrado se avisa y el nombre no cambia', (
+    tester,
+  ) async {
+    final repo = FakeDocumentoRepository(iniciales: [doc()])
+      ..fallaAlGuardar = true;
+    await abrirRenombrar(tester, repo);
+    await tester.enterText(find.byType(TextField), 'Otro');
+    await tester.pump();
+    await tester.tap(find.text('GUARDAR'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('NO SE PUDO RENOMBRAR EL DOCUMENTO'), findsOneWidget);
+    expect(find.text('SCAN_20261012_1930'), findsOneWidget);
+  });
+
+  testWidgets('el menú de opciones cabe con el teléfono en horizontal', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2400, 1080);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(FakeDocumentoRepository(iniciales: [doc()])));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(100, 200));
+    await tester.pumpAndSettle();
+    expect(find.text('OPCIONES'), findsOneWidget);
+    await tester.ensureVisible(find.text('CERRAR'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CERRAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('OPCIONES'), findsNothing);
+  });
+
   testWidgets('cancelar el borrado conserva el documento', (tester) async {
     _pantallaDeTelefono(tester);
     final repo = FakeDocumentoRepository(iniciales: [doc()]);

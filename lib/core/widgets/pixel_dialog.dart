@@ -22,19 +22,22 @@ Future<void> mostrarPixelDialogo(
       insetPadding: const EdgeInsets.all(24),
       child: PixelBox(
         padding: const EdgeInsets.all(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              titulo,
-              style: PixelTheme.titulo(size: 12, color: colorTitulo),
-            ),
-            const SizedBox(height: 12),
-            Text(mensaje, style: PixelTheme.cuerpo(size: 20)),
-            const SizedBox(height: 16),
-            Wrap(spacing: 10, runSpacing: 10, children: acciones),
-          ],
+        // Con muchas acciones o en horizontal no cabe entero.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                titulo,
+                style: PixelTheme.titulo(size: 12, color: colorTitulo),
+              ),
+              const SizedBox(height: 12),
+              Text(mensaje, style: PixelTheme.cuerpo(size: 20)),
+              const SizedBox(height: 16),
+              Wrap(spacing: 10, runSpacing: 10, children: acciones),
+            ],
+          ),
         ),
       ),
     ),
