@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:pixel_pvr/core/utils/formatters.dart';
 
 /// Archivo elegido por el usuario, ya cargado en memoria.
 class ArchivoElegido {
@@ -20,7 +21,7 @@ class ArchivosService {
     required String extension,
   }) async {
     final uri = await FilePicker.saveFile(
-      fileName: '$nombre.$extension',
+      fileName: '${nombreDeArchivo(nombre)}.$extension',
       bytes: bytes,
       mimeType: extension == 'pdf'
           ? 'application/pdf'

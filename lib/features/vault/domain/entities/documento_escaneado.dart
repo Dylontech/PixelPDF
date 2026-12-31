@@ -48,6 +48,18 @@ class DocumentoEscaneado {
   final int tamanoBytes;
   final int paginas;
 
+  DocumentoEscaneado conNombre(String nuevo) => DocumentoEscaneado(
+    id: id,
+    nombre: nuevo,
+    creadoEn: creadoEn,
+    rutaArchivo: rutaArchivo,
+    rutaMiniatura: rutaMiniatura,
+    formato: formato,
+    filtro: filtro,
+    tamanoBytes: tamanoBytes,
+    paginas: paginas,
+  );
+
   DocumentoEscaneado conRutas({
     required String archivo,
     required String miniatura,

@@ -20,6 +20,7 @@ import 'package:pixel_pvr/features/scanner/data/services/escaner_service.dart';
 import 'package:pixel_pvr/features/settings/presentation/pages/ajustes_page.dart';
 import 'package:pixel_pvr/features/vault/domain/entities/documento_escaneado.dart';
 import 'package:pixel_pvr/features/vault/presentation/viewmodels/vault_viewmodel.dart';
+import 'package:pixel_pvr/features/vault/presentation/widgets/dialogo_renombrar.dart';
 import 'package:provider/provider.dart';
 import 'package:pixel_pvr/features/ocr/presentation/ocr_page.dart';
 
@@ -422,6 +423,26 @@ class _TarjetaDocumento extends StatelessWidget {
                 ),
               ),
             );
+          },
+        ),
+        PixelButton(
+          label: 'RENOMBRAR',
+          icon: Icons.edit,
+          color: PixelColors.amarillo,
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            Navigator.of(context).pop();
+            final nombre = await mostrarDialogoRenombrar(context, doc.nombre);
+            if (nombre == null) return;
+            try {
+              await vault.renombrar(doc, nombre);
+            } catch (_) {
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text('NO SE PUDO RENOMBRAR EL DOCUMENTO'),
+                ),
+              );
+            }
           },
         ),
         PixelButton(

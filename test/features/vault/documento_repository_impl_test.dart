@@ -54,6 +54,16 @@ void main() {
     expect(leido.rutaMiniatura, '$carpetaApp/pixel_vault/1_thumb.jpg');
   });
 
+  test('guardar con otro nombre reemplaza el registro', () async {
+    await repo.guardar(doc(carpetaApp));
+    final leido = (await repo.obtenerTodos()).single;
+    await repo.guardar(leido.conNombre('Contrato'));
+
+    final despues = (await repo.obtenerTodos()).single;
+    expect(despues.nombre, 'Contrato');
+    expect(despues.rutaArchivo, leido.rutaArchivo);
+  });
+
   test('los registros antiguos con ruta completa también', () async {
     await local.guardar(doc('/ruta/que/ya/no/existe'));
     expect(

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:pixel_pvr/core/utils/formatters.dart';
 // XFile lo reexporta share_plus, no hace falta depender de cross_file.
 import 'package:share_plus/share_plus.dart';
 
@@ -22,11 +23,10 @@ class CompartirService {
     // `fileNameOverrides` si el XFile tiene ruta, así que se le pasan los bytes
     // para que cree la copia temporal con el nombre del documento.
     final extension = ruta.split('.').last;
-    final nombreSeguro = nombre.replaceAll(RegExp(r'[/\\]'), '_');
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile.fromData(await File(ruta).readAsBytes())],
-        fileNameOverrides: ['$nombreSeguro.$extension'],
+        fileNameOverrides: ['${nombreDeArchivo(nombre)}.$extension'],
         text: nombre,
         // En iPad la hoja de compartir es un popover que se ancla a un
         // rectángulo; sin esto aparece centrado y puede quedar descolgado.
