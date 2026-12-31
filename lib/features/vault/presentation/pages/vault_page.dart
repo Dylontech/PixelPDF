@@ -20,6 +20,7 @@ import 'package:pixel_pvr/features/scanner/data/services/escaner_service.dart';
 import 'package:pixel_pvr/features/settings/presentation/pages/ajustes_page.dart';
 import 'package:pixel_pvr/features/vault/domain/entities/documento_escaneado.dart';
 import 'package:pixel_pvr/features/vault/presentation/viewmodels/vault_viewmodel.dart';
+import 'package:pixel_pvr/features/vault/presentation/widgets/buscador_documentos.dart';
 import 'package:pixel_pvr/features/vault/presentation/widgets/dialogo_renombrar.dart';
 import 'package:provider/provider.dart';
 import 'package:pixel_pvr/features/ocr/presentation/ocr_page.dart';
@@ -231,48 +232,83 @@ class VaultPage extends StatelessWidget {
             ? _MensajeError(mensaje: vm.error!)
             : vm.documentos.isEmpty
             ? const _EstadoVacio()
-            : Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'DOCS x${vm.documentos.length}',
-                          style: PixelTheme.titulo(
-                            size: 10,
-                            color: PixelColors.amarillo,
-                          ),
-                        ),
-                        Text(
-                          'HI-SCORE: ${vm.documentos.length * 100}',
-                          style: PixelTheme.cuerpo(
-                            size: 20,
-                            color: PixelColors.verde,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                            childAspectRatio: 0.72,
-                          ),
-                      itemCount: vm.documentos.length,
-                      itemBuilder: (_, i) =>
-                          _TarjetaDocumento(doc: vm.documentos[i]),
-                    ),
-                  ),
-                ],
-              ),
+            : const _ListaDocumentos(),
       ),
+    );
+  }
+}
+
+class _ListaDocumentos extends StatelessWidget {
+  const _ListaDocumentos();
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<VaultViewModel>();
+    final visibles = vm.visibles;
+    final total = vm.documentos.length;
+
+    // Todo se desplaza junto: con el teclado abierto en horizontal, una
+    // cabecera fija no dejaría sitio para los resultados.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      visibles.length == total
+                          ? 'DOCS x$total'
+                          : 'DOCS ${visibles.length}/$total',
+                      style: PixelTheme.titulo(
+                        size: 10,
+                        color: PixelColors.amarillo,
+                      ),
+                    ),
+                    Text(
+                      'HI-SCORE: ${total * 100}',
+                      style: PixelTheme.cuerpo(
+                        size: 20,
+                        color: PixelColors.verde,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                BuscadorDocumentos(consulta: vm.consulta, onBuscar: vm.buscar),
+              ],
+            ),
+          ),
+        ),
+        if (visibles.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.all(32),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                'Ningun documento coincide con la busqueda.',
+                textAlign: TextAlign.center,
+                style: PixelTheme.cuerpo(size: 22),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+                childAspectRatio: 0.72,
+              ),
+              itemCount: visibles.length,
+              itemBuilder: (_, i) => _TarjetaDocumento(doc: visibles[i]),
+            ),
+          ),
+      ],
     );
   }
 }

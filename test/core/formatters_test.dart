@@ -46,4 +46,8 @@ void main() {
     expect(nombreDeArchivo(r'a/b\c:d*e?f"g<h>i|j'), 'a_b_c_d_e_f_g_h_i_j');
     expect(nombreDeArchivo('Contrato ñ 10 €'), 'Contrato ñ 10 €');
   });
+
+  test('normalizarBusqueda ignora mayúsculas y acentos', () {
+    expect(normalizarBusqueda('NÓMINA Año Pingüino'), 'nomina ano pinguino');
+  });
 }

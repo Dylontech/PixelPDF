@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:pixel_pvr/core/utils/formatters.dart';
 import 'package:pixel_pvr/features/vault/domain/entities/documento_escaneado.dart';
 import 'package:pixel_pvr/features/vault/domain/repositories/documento_repository.dart';
 
@@ -9,9 +10,28 @@ class VaultViewModel extends ChangeNotifier {
 
   List<DocumentoEscaneado> documentos = [];
   bool cargando = true;
+
+  /// Texto buscado. Vacío muestra todos los documentos.
+  String consulta = '';
   String? error;
 
   bool _disposed = false;
+
+  /// Documentos cuyo nombre contiene todas las palabras de [consulta], en
+  /// cualquier orden.
+  List<DocumentoEscaneado> get visibles {
+    final palabras = normalizarBusqueda(consulta).trim().split(RegExp(r'\s+'));
+    return [
+      for (final d in documentos)
+        if (palabras.every(normalizarBusqueda(d.nombre).contains)) d,
+    ];
+  }
+
+  void buscar(String texto) {
+    if (texto == consulta) return;
+    consulta = texto;
+    _notificar();
+  }
 
   @override
   void dispose() {
@@ -26,6 +46,9 @@ class VaultViewModel extends ChangeNotifier {
   Future<void> cargar() async {
     cargando = true;
     error = null;
+    // Se recarga tras crear un documento: con la búsqueda activa podría quedar
+    // oculto justo el que se acaba de guardar.
+    consulta = '';
     _notificar();
     try {
       documentos = await _repositorio.obtenerTodos();
