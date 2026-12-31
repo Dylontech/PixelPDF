@@ -31,6 +31,7 @@ class FakeDocumentoRepository implements DocumentoRepository {
   Completer<void>? bloqueo;
 
   bool fallaAlLeer = false;
+  bool fallaAlEliminar = false;
 
   @override
   Future<List<DocumentoEscaneado>> obtenerTodos() async {
@@ -44,8 +45,10 @@ class FakeDocumentoRepository implements DocumentoRepository {
       documentos.add(documento);
 
   @override
-  Future<void> eliminar(DocumentoEscaneado documento) async =>
-      documentos.removeWhere((d) => d.id == documento.id);
+  Future<void> eliminar(DocumentoEscaneado documento) async {
+    if (fallaAlEliminar) throw StateError('fallo simulado de borrado');
+    documentos.removeWhere((d) => d.id == documento.id);
+  }
 }
 
 class FakeFileStorageService extends FileStorageService {
@@ -82,6 +85,13 @@ class FakeImageProcessingService extends ImageProcessingService {
     // Marca el filtro aplicado al final para poder distinguir el resultado.
     return Uint8List.fromList([...bytes, filtro.index]);
   }
+
+  @override
+  Future<Uint8List> ajustar(
+    Uint8List bytes,
+    double brillo,
+    double contraste,
+  ) async => Uint8List.fromList([...bytes, 0xBB]);
 
   @override
   Future<Uint8List> codificar(

@@ -31,6 +31,14 @@ class _OcrPageState extends State<OcrPage> {
   String _nombre = '';
   bool _pendiente = false;
 
+  @override
+  void dispose() {
+    for (final pagina in _originales) {
+      pagina.liberar();
+    }
+    super.dispose();
+  }
+
   void _mensaje(String mensaje) {
     if (mounted) {
       ScaffoldMessenger.of(
@@ -45,9 +53,11 @@ class _OcrPageState extends State<OcrPage> {
       _ocupado = true;
       _estado = 'Preparando documento...';
     });
+    var paginas = <PaginaDocumento>[];
+    var entregadas = false;
     try {
       final bytes = fuente.bytes ?? await File(fuente.ruta!).readAsBytes();
-      final paginas = fuente.formato == FormatoEntrada.pdf
+      paginas = fuente.formato == FormatoEntrada.pdf
           ? await servicio.desdePdf(bytes)
           : await servicio.desdeImagen(bytes);
       if (paginas.isEmpty) throw StateError('El documento no contiene páginas');
@@ -71,9 +81,15 @@ class _OcrPageState extends State<OcrPage> {
         _nombre = fuente.nombre;
         _pendiente = false;
       });
+      entregadas = true;
     } catch (e) {
       _mensaje('No se pudo reconocer el documento: $e');
     } finally {
+      if (!entregadas) {
+        for (final pagina in paginas) {
+          pagina.liberar();
+        }
+      }
       if (mounted) setState(() => _ocupado = false);
     }
   }

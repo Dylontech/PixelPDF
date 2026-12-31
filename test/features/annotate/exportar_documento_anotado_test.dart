@@ -81,6 +81,23 @@ void main() {
       expect(almacenamiento.guardados, hasLength(4));
     });
 
+    test('un documento largo inserta las páginas en JPG', () async {
+      const limite = ExportarDocumentoAnotado.maxPaginasSinPerdida;
+      Future<int> ultimoByte(int total) async {
+        await caso(
+          paginas: List.filled(total, paginaFalsa()),
+          anotaciones: const [],
+          nombre: 'X',
+        );
+        expect(pdf.ultimasPaginas, hasLength(total));
+        return pdf.ultimasPaginas.first.png.last;
+      }
+
+      // El doble de `codificar` añade 0xAA cuando el destino es JPG.
+      expect(await ultimoByte(limite), isNot(0xAA));
+      expect(await ultimoByte(limite + 1), 0xAA);
+    });
+
     test('sin páginas no genera nada', () async {
       await expectLater(
         caso(paginas: const [], anotaciones: const [], nombre: 'X'),

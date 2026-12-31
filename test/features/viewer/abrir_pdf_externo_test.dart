@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,8 +37,12 @@ void main() {
   testWidgets('recibe al arrancar y recibe otro PDF con la app abierta', (
     tester,
   ) async {
+    final temporal = Directory.systemTemp.createTempSync('pixel_externo');
+    addTearDown(() => temporal.deleteSync(recursive: true));
+    final inicio = File('${temporal.path}/1.pdf')..createSync();
+    final segundo = File('${temporal.path}/2.pdf')..createSync();
     final pendientes = <Map<String, Object>>[
-      {'nombre': 'Inicio.pdf', 'bytes': Uint8List(0)},
+      {'nombre': 'Inicio.pdf', 'ruta': inicio.path},
     ];
     messenger.setMockMethodCallHandler(
       channel,
@@ -51,12 +57,16 @@ void main() {
         home: const Scaffold(body: Text('Vault')),
       ),
     );
-    await tester.pumpAndSettle();
+    // El visor lee de disco de verdad: su indicador no llega a asentarse.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Inicio.pdf'), findsOneWidget);
+    expect(inicio.existsSync(), isTrue);
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
+    expect(inicio.existsSync(), isFalse);
     expect(find.text('Vault'), findsOneWidget);
-    pendientes.add({'nombre': 'Segundo.pdf', 'bytes': Uint8List(0)});
+    pendientes.add({'nombre': 'Segundo.pdf', 'ruta': segundo.path});
     await messenger.handlePlatformMessage(
       'pixelpdf/pdf',
       const StandardMethodCodec().encodeMethodCall(
@@ -64,7 +74,8 @@ void main() {
       ),
       (_) {},
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Segundo.pdf'), findsOneWidget);
     expect(find.text('Inicio.pdf'), findsNothing);
   });

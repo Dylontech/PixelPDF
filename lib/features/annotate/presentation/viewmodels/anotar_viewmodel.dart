@@ -38,6 +38,8 @@ class AnotarViewModel extends ChangeNotifier {
   bool exportando = false;
   String? error;
 
+  bool _modificado = false;
+  bool _arrastreNuevo = false;
   int _contador = 0;
   bool _disposed = false;
 
@@ -60,6 +62,7 @@ class AnotarViewModel extends ChangeNotifier {
   bool get hayPaginaSiguiente => paginaActual < paginas.length - 1;
   bool get puedeDeshacer => _historial.isNotEmpty;
   bool get ocupado => cargando || exportando;
+  bool get cambiosSinGuardar => _modificado && anotaciones.isNotEmpty;
 
   void _notificar() {
     if (!_disposed) notifyListeners();
@@ -68,7 +71,14 @@ class AnotarViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _liberarPaginas();
     super.dispose();
+  }
+
+  void _liberarPaginas() {
+    for (final pagina in paginas) {
+      pagina.liberar();
+    }
   }
 
   Future<void> cargar() async {
@@ -87,6 +97,8 @@ class AnotarViewModel extends ChangeNotifier {
           ? 'NO SE PUDO LEER EL PDF'
           : 'NO SE PUDO LEER LA IMAGEN';
     }
+    // Se salió de la pantalla mientras cargaba.
+    if (_disposed) _liberarPaginas();
     cargando = false;
     _notificar();
   }
@@ -157,15 +169,27 @@ class AnotarViewModel extends ChangeNotifier {
     );
   }
 
+  /// Cada arrastre es un único paso de deshacer. El estado previo se registra
+  /// con el primer movimiento, para que un toque sin mover no deje un paso vacío.
+  void iniciarArrastre() => _arrastreNuevo = true;
+
+  void _registrarArrastre() {
+    if (!_arrastreNuevo) return;
+    _arrastreNuevo = false;
+    _registrarHistorial();
+  }
+
   void moverSeleccion(double dx, double dy) {
     final actual = seleccionada;
     if (actual == null) return;
+    _registrarArrastre();
     _reemplazar(actual.conZona(actual.zona.desplazar(dx, dy)));
   }
 
   void redimensionarSeleccion(double dw, double dh) {
     final actual = seleccionada;
     if (actual == null) return;
+    _registrarArrastre();
     _reemplazar(actual.conZona(actual.zona.redimensionar(dw, dh)));
   }
 
@@ -174,6 +198,7 @@ class AnotarViewModel extends ChangeNotifier {
     if (actual == null) return;
     _registrarHistorial();
     anotaciones.removeWhere((a) => a.id == actual.id);
+    _modificado = true;
     seleccionadaId = null;
     _notificar();
   }
@@ -184,6 +209,7 @@ class AnotarViewModel extends ChangeNotifier {
     anotaciones
       ..clear()
       ..addAll(anterior);
+    _modificado = true;
     if (!anotaciones.any((a) => a.id == seleccionadaId)) seleccionadaId = null;
     _notificar();
   }
@@ -194,11 +220,13 @@ class AnotarViewModel extends ChangeNotifier {
     error = null;
     _notificar();
     try {
-      return await _exportar(
+      final documento = await _exportar(
         paginas: paginas,
         anotaciones: List.unmodifiable(anotaciones),
         nombre: _nombreSalida(),
       );
+      _modificado = false;
+      return documento;
     } catch (_) {
       error = 'NO SE PUDO GUARDAR';
       return null;
@@ -210,6 +238,7 @@ class AnotarViewModel extends ChangeNotifier {
 
   void _agregar(Anotacion anotacion) {
     anotaciones.add(anotacion);
+    _modificado = true;
     seleccionadaId = anotacion.id;
     _notificar();
   }
@@ -218,6 +247,7 @@ class AnotarViewModel extends ChangeNotifier {
     final indice = anotaciones.indexWhere((a) => a.id == actualizada.id);
     if (indice < 0) return;
     anotaciones[indice] = actualizada;
+    _modificado = true;
     _notificar();
   }
 

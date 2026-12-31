@@ -24,6 +24,10 @@ class FileStorageService {
     return archivo.path;
   }
 
+  /// Carpeta actual del vault. En iOS cambia al actualizar la app, así que no
+  /// se debe guardar dentro de los registros.
+  Future<String> rutaBase() async => (await _directorio()).path;
+
   Future<void> borrarSiExiste(String ruta) async {
     final f = File(ruta);
     if (await f.exists()) await f.delete();

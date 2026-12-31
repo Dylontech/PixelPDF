@@ -139,4 +139,98 @@ void main() {
     // Al agregar se salta a la primera página nueva, la segunda.
     expect(find.text('PAGINA 2/2'), findsOneWidget);
   });
+
+  /// Abre el editor encima de otra pantalla, para poder volver atrás.
+  Future<void> abrirEncima(WidgetTester tester) async {
+    pantallaDeTelefono(tester);
+    await tester.pumpWidget(app());
+    await asentar(tester);
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => EditorPage(
+              rutasImagen: [rutas.first],
+              leerArchivo: (_) async => pngFalso(),
+            ),
+          ),
+        );
+    await asentar(tester);
+  }
+
+  testWidgets('salir sin guardar pregunta y DESCARTAR vuelve atrás', (
+    tester,
+  ) async {
+    await abrirEncima(tester);
+    expect(find.byType(BackButton), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await asentar(tester);
+    expect(find.text('SALIR SIN GUARDAR?'), findsOneWidget);
+    await tester.tap(find.text('CANCELAR'));
+    await asentar(tester);
+    expect(find.byType(BackButton), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await asentar(tester);
+    await tester.tap(find.text('DESCARTAR'));
+    await asentar(tester);
+    expect(find.byType(BackButton), findsNothing);
+  });
+
+  testWidgets('tras guardar en el vault se sale sin preguntar', (tester) async {
+    await abrirEncima(tester);
+    await tester.tap(find.text('GUARDAR'));
+    await asentar(tester);
+    await tester.tap(find.text('VAULT'));
+    await asentar(tester);
+    expect(find.text('LEVEL CLEAR!'), findsOneWidget);
+    // Se cierra el diálogo sin pulsar OK y se vuelve con el botón normal.
+    await tester.binding.handlePopRoute();
+    await asentar(tester);
+    await tester.tap(find.byType(BackButton));
+    await asentar(tester);
+
+    expect(find.text('SALIR SIN GUARDAR?'), findsNothing);
+    expect(find.byType(BackButton), findsNothing);
+  });
+
+  testWidgets('una página ilegible ofrece reintentar y quitarla', (
+    tester,
+  ) async {
+    pantallaDeTelefono(tester);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ImageProcessingService>(
+            create: (_) => _PngImageProcessing(),
+          ),
+          Provider<ExportarDocumento>(
+            create: (_) => ExportarDocumento(
+              repositorio: FakeDocumentoRepository(),
+              almacenamiento: FakeFileStorageService(),
+              imagen: FakeImageProcessingService(),
+              pdf: FakePdfExportService(),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: PixelTheme.build(),
+          home: EditorPage(
+            rutasImagen: const ['rota', 'buena'],
+            leerArchivo: (ruta) async =>
+                ruta == 'rota' ? throw StateError('rota') : pngFalso(),
+          ),
+        ),
+      ),
+    );
+    await asentar(tester);
+    expect(find.text('REINTENTAR'), findsOneWidget);
+
+    await tester.tap(find.text('QUITAR PAGINA'));
+    await asentar(tester);
+
+    expect(find.text('REINTENTAR'), findsNothing);
+    expect(find.textContaining('PAGINA 1/'), findsNothing);
+  });
 }

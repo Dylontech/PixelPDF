@@ -27,6 +27,16 @@ class PaginaEditor {
   String? error;
 
   Uint8List? get vista => ajustada ?? cache[filtro];
+
+  bool get tieneAjustes => brillo != 1 || contraste != 1;
+
+  /// Suelta las imágenes pero conserva filtro y ajustes, para recalcularlas.
+  void liberar() {
+    if (bytesOriginales != null) error = null;
+    bytesOriginales = null;
+    ajustada = null;
+    cache.clear();
+  }
 }
 
 class EditorViewModel extends ChangeNotifier {
@@ -48,7 +58,14 @@ class EditorViewModel extends ChangeNotifier {
   final ImageProcessingService _procesamiento;
   final LecturaArchivo _leerArchivo;
 
+  /// Páginas cuyas imágenes se mantienen en memoria al navegar. Un documento
+  /// puede tener 100: guardarlas todas agotaría la memoria del teléfono.
+  static const int maxPaginasEnMemoria = 3;
+
   final List<PaginaEditor> _paginas;
+
+  /// Últimas páginas vistas, de la más antigua a la más reciente.
+  final List<PaginaEditor> _recientes = [];
   int _indice = 0;
   String? _errorGlobal;
   bool _disposed = false;
@@ -56,6 +73,9 @@ class EditorViewModel extends ChangeNotifier {
   FormatoExportacion formato = FormatoExportacion.pdf;
   bool procesando = false;
   bool exportando = false;
+
+  /// Un escaneo recién hecho ya es trabajo que se perdería al salir.
+  bool cambiosSinGuardar = true;
 
   PaginaEditor get _pagina => _paginas[_indice];
 
@@ -79,6 +99,7 @@ class EditorViewModel extends ChangeNotifier {
       pagina.ajustada = await _procesamiento.ajustar(base, brillo, contraste);
       pagina.brillo = brillo;
       pagina.contraste = contraste;
+      cambiosSinGuardar = true;
       pagina.error = null;
     } catch (_) {
       pagina.error = 'NO SE PUDIERON APLICAR LOS AJUSTES';
@@ -112,6 +133,7 @@ class EditorViewModel extends ChangeNotifier {
   /// Carga una página solo la primera vez: al navegar no se recalcula lo hecho.
   Future<void> _cargarPagina(int indice) async {
     final pagina = _paginas[indice];
+    _marcarReciente(pagina);
     procesando = true;
     _errorGlobal = null;
     pagina.error = null;
@@ -122,6 +144,13 @@ class EditorViewModel extends ChangeNotifier {
         pagina.bytesOriginales!,
         pagina.filtro,
       );
+      if (pagina.tieneAjustes) {
+        pagina.ajustada = await _procesamiento.ajustar(
+          pagina.cache[pagina.filtro]!,
+          pagina.brillo,
+          pagina.contraste,
+        );
+      }
     } catch (_) {
       pagina.bytesOriginales = null;
       pagina.cache.clear();
@@ -131,15 +160,45 @@ class EditorViewModel extends ChangeNotifier {
     _notificar();
   }
 
+  void _marcarReciente(PaginaEditor pagina) {
+    _recientes
+      ..remove(pagina)
+      ..add(pagina);
+    while (_recientes.length > maxPaginasEnMemoria) {
+      _recientes.removeAt(0).liberar();
+    }
+  }
+
   Future<void> irPagina(int indice) async {
     if (indice < 0 || indice >= _paginas.length || indice == _indice) return;
     _indice = indice;
+    await _mostrarActual();
+  }
+
+  Future<void> _mostrarActual() async {
     final pagina = _pagina;
     if (pagina.bytesOriginales == null && pagina.error == null) {
-      await _cargarPagina(indice);
+      await _cargarPagina(_indice);
     } else {
+      _marcarReciente(pagina);
       _notificar();
     }
+  }
+
+  /// Vuelve a intentar la carga de una página que falló.
+  Future<void> reintentarPagina() async {
+    if (procesando || exportando) return;
+    await _cargarPagina(_indice);
+  }
+
+  /// Quita la página actual, para que una ilegible no bloquee el documento.
+  Future<void> quitarPagina() async {
+    if (procesando || exportando || !esMultipagina) return;
+    _recientes.remove(_paginas.removeAt(_indice));
+    if (_indice >= _paginas.length) _indice = _paginas.length - 1;
+    _errorGlobal = null;
+    cambiosSinGuardar = true;
+    await _mostrarActual();
   }
 
   /// Reemplaza la imagen base de la página actual (tras recortar). La caché se
@@ -149,6 +208,7 @@ class EditorViewModel extends ChangeNotifier {
     pagina.ajustada = null;
     pagina.brillo = pagina.contraste = 1;
     pagina.ruta = ruta;
+    cambiosSinGuardar = true;
     pagina.cache.clear();
     pagina.bytesOriginales = null;
     pagina.error = null;
@@ -159,6 +219,7 @@ class EditorViewModel extends ChangeNotifier {
   /// primera página nueva. Devuelve false si no había nada que agregar.
   Future<bool> agregarRutas(List<String> rutas) async {
     if (rutas.isEmpty) return false;
+    cambiosSinGuardar = true;
     final primeraNueva = _paginas.length;
     for (final ruta in rutas) {
       _paginas.add(PaginaEditor(ruta: ruta));
@@ -175,6 +236,7 @@ class EditorViewModel extends ChangeNotifier {
     pagina.ajustada = null;
     pagina.brillo = pagina.contraste = 1;
     pagina.filtro = nuevo;
+    cambiosSinGuardar = true;
     pagina.error = null;
     if (pagina.cache.containsKey(nuevo)) {
       _notificar();
@@ -202,19 +264,29 @@ class EditorViewModel extends ChangeNotifier {
     _notificar();
   }
 
-  Future<List<Uint8List>?> _vistas() async {
-    for (var i = 0; i < _paginas.length; i++) {
-      if (_paginas[i].bytesOriginales == null && _paginas[i].error == null) {
-        await _cargarPagina(i);
-      }
+  /// Imagen final de una página. Si no está en memoria se recalcula sin
+  /// guardarla; si falla, se salta a esa página para que se vea cuál es.
+  Future<Uint8List> _vistaParaExportar(int indice) async {
+    final pagina = _paginas[indice];
+    final lista = pagina.vista;
+    if (lista != null) return lista;
+    try {
+      final filtrada = await _procesamiento.aplicarFiltro(
+        await _leerArchivo(pagina.ruta),
+        pagina.filtro,
+      );
+      return pagina.tieneAjustes
+          ? await _procesamiento.ajustar(
+              filtrada,
+              pagina.brillo,
+              pagina.contraste,
+            )
+          : filtrada;
+    } catch (_) {
+      pagina.error = 'NO SE PUDO CARGAR LA IMAGEN';
+      _indice = indice;
+      rethrow;
     }
-    final vistas = <Uint8List>[];
-    for (final pagina in _paginas) {
-      final bytes = pagina.vista;
-      if (bytes == null) return null; // alguna página aún no está lista
-      vistas.add(bytes);
-    }
-    return vistas;
   }
 
   Future<bool?> guardarDispositivo(
@@ -225,9 +297,16 @@ class EditorViewModel extends ChangeNotifier {
     _errorGlobal = null;
     _notificar();
     try {
-      final vistas = await _vistas();
-      if (vistas == null) throw StateError('Hay paginas sin cargar');
-      return await guardar(await _exportar.generar(vistas, formato), formato);
+      final guardado = await guardar(
+        await _exportar.generar(
+          totalPaginas: totalPaginas,
+          cargarPagina: _vistaParaExportar,
+          formato: formato,
+        ),
+        formato,
+      );
+      if (guardado) cambiosSinGuardar = false;
+      return guardado;
     } catch (_) {
       _errorGlobal = 'NO SE PUDO GUARDAR EN EL DISPOSITIVO';
       return null;
@@ -245,14 +324,15 @@ class EditorViewModel extends ChangeNotifier {
     _errorGlobal = null;
     _notificar();
     try {
-      final vistas = await _vistas();
-      if (vistas == null) throw StateError('Hay paginas sin cargar');
-      return await _exportar(
-        imagenesProcesadas: vistas,
+      final documento = await _exportar(
+        totalPaginas: totalPaginas,
+        cargarPagina: _vistaParaExportar,
         nombre: nombreAutomatico(DateTime.now()),
         formato: formato,
         filtro: _paginas.first.filtro,
       );
+      cambiosSinGuardar = false;
+      return documento;
     } catch (_) {
       _errorGlobal = 'NO SE PUDO EXPORTAR';
       return null;

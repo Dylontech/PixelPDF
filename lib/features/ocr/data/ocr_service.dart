@@ -89,6 +89,7 @@ class OcrService {
       png: bytes!.buffer.asUint8List(),
       ancho: pagina.ancho,
       alto: pagina.alto,
+      anchoPt: pagina.anchoPt,
     );
   }
 }

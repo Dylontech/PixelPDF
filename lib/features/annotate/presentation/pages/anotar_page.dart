@@ -4,6 +4,7 @@ import 'package:pixel_pvr/core/services/compartir_service.dart';
 import 'package:pixel_pvr/core/theme/pixel_colors.dart';
 import 'package:pixel_pvr/core/theme/pixel_theme.dart';
 import 'package:pixel_pvr/core/utils/formatters.dart';
+import 'package:pixel_pvr/core/widgets/confirmar_salida.dart';
 import 'package:pixel_pvr/core/widgets/pixel_box.dart';
 import 'package:pixel_pvr/core/widgets/pixel_button.dart';
 import 'package:pixel_pvr/core/widgets/pixel_dialog.dart';
@@ -113,23 +114,29 @@ class _AnotarView extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<AnotarViewModel>();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('FIRMA + TEXTO'),
-        actions: [
-          IconButton(
-            tooltip: 'Deshacer',
-            icon: const Icon(Icons.undo),
-            onPressed: vm.puedeDeshacer && !vm.ocupado ? vm.deshacer : null,
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: vm.cargando
-            ? const Center(child: CircularProgressIndicator())
-            : vm.error != null
-            ? _MensajeError(mensaje: vm.error!)
-            : _contenido(context, vm),
+    return ConfirmarSalida(
+      cambiosSinGuardar: vm.cambiosSinGuardar,
+      guardando: vm.exportando,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('FIRMA + TEXTO'),
+          actions: [
+            IconButton(
+              tooltip: 'Deshacer',
+              icon: const Icon(Icons.undo),
+              onPressed: vm.puedeDeshacer && !vm.ocupado ? vm.deshacer : null,
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: vm.cargando
+              ? const Center(child: CircularProgressIndicator())
+              // Solo un fallo de carga ocupa la pantalla. Si falla el guardado,
+              // las anotaciones siguen ahí para reintentar.
+              : vm.paginas.isEmpty
+              ? _MensajeError(mensaje: vm.error ?? 'NO SE PUDO LEER EL ARCHIVO')
+              : _contenido(context, vm),
+        ),
       ),
     );
   }
@@ -151,6 +158,7 @@ class _AnotarView extends StatelessWidget {
                     anotaciones: vm.anotacionesPagina,
                     seleccionadaId: vm.seleccionadaId,
                     onSeleccionar: vm.seleccionar,
+                    onIniciarArrastre: vm.iniciarArrastre,
                     onMover: vm.moverSeleccion,
                     onRedimensionar: vm.redimensionarSeleccion,
                     onEliminar: vm.eliminarSeleccion,

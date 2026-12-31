@@ -26,14 +26,28 @@ void main() {
     );
   });
 
-  Future<DocumentoEscaneado> exportar(FormatoExportacion formato) => caso(
-    imagenesProcesadas: [
-      Uint8List.fromList([1, 2, 3]),
-    ],
-    nombre: 'SCAN_20261012_1930',
+  Future<DocumentoEscaneado> conImagenes({
+    required List<Uint8List> imagenesProcesadas,
+    required String nombre,
+    required FormatoExportacion formato,
+    required FiltroImagen filtro,
+  }) => caso(
+    totalPaginas: imagenesProcesadas.length,
+    cargarPagina: (i) async => imagenesProcesadas[i],
+    nombre: nombre,
     formato: formato,
-    filtro: FiltroImagen.blancoNegro,
+    filtro: filtro,
   );
+
+  Future<DocumentoEscaneado> exportar(FormatoExportacion formato) =>
+      conImagenes(
+        imagenesProcesadas: [
+          Uint8List.fromList([1, 2, 3]),
+        ],
+        nombre: 'SCAN_20261012_1930',
+        formato: formato,
+        filtro: FiltroImagen.blancoNegro,
+      );
 
   group('ExportarDocumento', () {
     test('en PDF: codifica a JPG, genera el PDF y registra todo', () async {
@@ -100,7 +114,7 @@ void main() {
     test(
       'en PDF con varias páginas añade una por imagen y las registra',
       () async {
-        final doc = await caso(
+        final doc = await conImagenes(
           imagenesProcesadas: [
             Uint8List.fromList([1]),
             Uint8List.fromList([2, 2]),
@@ -123,7 +137,7 @@ void main() {
 
     test('JPG y PNG rechazan un documento de varias páginas', () async {
       await expectLater(
-        caso(
+        conImagenes(
           imagenesProcesadas: [
             Uint8List.fromList([1]),
             Uint8List.fromList([2]),

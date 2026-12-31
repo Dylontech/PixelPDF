@@ -160,10 +160,51 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('BORRAR'));
     await tester.pumpAndSettle();
+    expect(find.text('BORRAR DOCUMENTO?'), findsOneWidget);
+    expect(repo.documentos, hasLength(1));
+    await tester.tap(find.text('BORRAR'));
+    await tester.pumpAndSettle();
 
     expect(repo.documentos, isEmpty);
     expect(find.text('SCAN_20261012_1930'), findsNothing);
     expect(find.text('INSERT COIN'), findsOneWidget);
+  });
+
+  testWidgets('cancelar el borrado conserva el documento', (tester) async {
+    _pantallaDeTelefono(tester);
+    final repo = FakeDocumentoRepository(iniciales: [doc()]);
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('SCAN_20261012_1930'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BORRAR'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CANCELAR'));
+    await tester.pumpAndSettle();
+
+    expect(repo.documentos, hasLength(1));
+    expect(find.text('SCAN_20261012_1930'), findsOneWidget);
+  });
+
+  testWidgets('si el borrado falla se avisa y la tarjeta sigue', (
+    tester,
+  ) async {
+    _pantallaDeTelefono(tester);
+    final repo = FakeDocumentoRepository(iniciales: [doc()])
+      ..fallaAlEliminar = true;
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('SCAN_20261012_1930'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BORRAR'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BORRAR'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('NO SE PUDO BORRAR EL DOCUMENTO'), findsOneWidget);
+    expect(find.text('SCAN_20261012_1930'), findsOneWidget);
   });
 
   testWidgets('un fallo de lectura muestra la pantalla de error', (

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +160,24 @@ void main() {
         expect(_rgba(imagen, 3), (r: 191, g: 191, b: 191, a: 255));
       },
     );
+
+    test('las páginas van a disco, con su ancho real, y se borran', () async {
+      final fake = RasterizadorFalso(const [
+        (ancho: 842, alto: 595),
+        (ancho: 842, alto: 595),
+      ]);
+      final paginas = await FuenteDocumentoService(
+        rasterizador: fake.llamar,
+      ).desdePdf(Uint8List.fromList([1]));
+
+      expect(paginas.first.anchoPt, closeTo(842, 1));
+      expect(paginas.first.png, same(paginas.first.png));
+
+      paginas.first.liberar();
+      expect(() => paginas.first.png, throwsA(isA<FileSystemException>()));
+      expect(paginas.last.png, isNotEmpty);
+      paginas.last.liberar();
+    });
 
     test('un PDF sin páginas devuelve una lista vacía', () async {
       final fake = RasterizadorFijo(const []);

@@ -3,6 +3,7 @@ import 'package:pixel_pvr/core/theme/pixel_colors.dart';
 import 'package:pixel_pvr/core/theme/pixel_theme.dart';
 
 import 'pixel_box.dart';
+import 'pixel_button.dart';
 
 /// Diálogo retro: caja escalonada, título en Press Start 2P y acciones como
 /// botones arcade.
@@ -38,4 +39,39 @@ Future<void> mostrarPixelDialogo(
       ),
     ),
   );
+}
+
+/// Pide confirmación antes de una acción que pierde datos. Cerrar el diálogo
+/// sin elegir equivale a cancelar.
+Future<bool> confirmarPixelDialogo(
+  BuildContext context, {
+  required String titulo,
+  required String mensaje,
+  required String confirmar,
+}) async {
+  var confirmado = false;
+  final navigator = Navigator.of(context, rootNavigator: true);
+  await mostrarPixelDialogo(
+    context,
+    titulo: titulo,
+    colorTitulo: PixelColors.rojo,
+    mensaje: mensaje,
+    acciones: [
+      PixelButton(
+        label: 'CANCELAR',
+        color: PixelColors.superficieAlta,
+        textColor: PixelColors.texto,
+        onPressed: () => navigator.pop(),
+      ),
+      PixelButton(
+        label: confirmar,
+        color: PixelColors.rojo,
+        onPressed: () {
+          confirmado = true;
+          navigator.pop();
+        },
+      ),
+    ],
+  );
+  return confirmado;
 }

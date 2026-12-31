@@ -48,6 +48,21 @@ class DocumentoEscaneado {
   final int tamanoBytes;
   final int paginas;
 
+  DocumentoEscaneado conRutas({
+    required String archivo,
+    required String miniatura,
+  }) => DocumentoEscaneado(
+    id: id,
+    nombre: nombre,
+    creadoEn: creadoEn,
+    rutaArchivo: archivo,
+    rutaMiniatura: miniatura,
+    formato: formato,
+    filtro: filtro,
+    tamanoBytes: tamanoBytes,
+    paginas: paginas,
+  );
+
   Map<String, dynamic> toMap() => {
     'id': id,
     'nombre': nombre,
