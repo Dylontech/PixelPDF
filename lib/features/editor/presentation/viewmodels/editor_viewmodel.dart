@@ -57,6 +57,9 @@ class EditorViewModel extends ChangeNotifier {
   bool procesando = false;
   bool exportando = false;
 
+  /// Un escaneo recién hecho ya es trabajo que se perdería al salir.
+  bool cambiosSinGuardar = true;
+
   PaginaEditor get _pagina => _paginas[_indice];
 
   int get totalPaginas => _paginas.length;
@@ -79,6 +82,7 @@ class EditorViewModel extends ChangeNotifier {
       pagina.ajustada = await _procesamiento.ajustar(base, brillo, contraste);
       pagina.brillo = brillo;
       pagina.contraste = contraste;
+      cambiosSinGuardar = true;
       pagina.error = null;
     } catch (_) {
       pagina.error = 'NO SE PUDIERON APLICAR LOS AJUSTES';
@@ -149,6 +153,7 @@ class EditorViewModel extends ChangeNotifier {
     pagina.ajustada = null;
     pagina.brillo = pagina.contraste = 1;
     pagina.ruta = ruta;
+    cambiosSinGuardar = true;
     pagina.cache.clear();
     pagina.bytesOriginales = null;
     pagina.error = null;
@@ -159,6 +164,7 @@ class EditorViewModel extends ChangeNotifier {
   /// primera página nueva. Devuelve false si no había nada que agregar.
   Future<bool> agregarRutas(List<String> rutas) async {
     if (rutas.isEmpty) return false;
+    cambiosSinGuardar = true;
     final primeraNueva = _paginas.length;
     for (final ruta in rutas) {
       _paginas.add(PaginaEditor(ruta: ruta));
@@ -175,6 +181,7 @@ class EditorViewModel extends ChangeNotifier {
     pagina.ajustada = null;
     pagina.brillo = pagina.contraste = 1;
     pagina.filtro = nuevo;
+    cambiosSinGuardar = true;
     pagina.error = null;
     if (pagina.cache.containsKey(nuevo)) {
       _notificar();
@@ -227,7 +234,12 @@ class EditorViewModel extends ChangeNotifier {
     try {
       final vistas = await _vistas();
       if (vistas == null) throw StateError('Hay paginas sin cargar');
-      return await guardar(await _exportar.generar(vistas, formato), formato);
+      final guardado = await guardar(
+        await _exportar.generar(vistas, formato),
+        formato,
+      );
+      if (guardado) cambiosSinGuardar = false;
+      return guardado;
     } catch (_) {
       _errorGlobal = 'NO SE PUDO GUARDAR EN EL DISPOSITIVO';
       return null;
@@ -247,12 +259,14 @@ class EditorViewModel extends ChangeNotifier {
     try {
       final vistas = await _vistas();
       if (vistas == null) throw StateError('Hay paginas sin cargar');
-      return await _exportar(
+      final documento = await _exportar(
         imagenesProcesadas: vistas,
         nombre: nombreAutomatico(DateTime.now()),
         formato: formato,
         filtro: _paginas.first.filtro,
       );
+      cambiosSinGuardar = false;
+      return documento;
     } catch (_) {
       _errorGlobal = 'NO SE PUDO EXPORTAR';
       return null;

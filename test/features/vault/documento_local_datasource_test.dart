@@ -69,6 +69,19 @@ void main() {
       expect((await ds.todos()).map((d) => d.id).toList(), ['b']);
     });
 
+    test(
+      'un registro dañado se omite sin borrarlo ni ocultar el resto',
+      () async {
+        final caja = Hive.box<String>(DocumentoLocalDataSource.boxName);
+        await ds.guardar(_doc('sano', DateTime(2026, 1, 1)));
+        await caja.put('incompleto', '{"id":"incompleto"}');
+        await caja.put('ilegible', 'esto no es json');
+
+        expect((await ds.todos()).map((d) => d.id).toList(), ['sano']);
+        expect(caja.length, 3);
+      },
+    );
+
     test('con la caja vacía devuelve una lista vacía', () async {
       expect(await ds.todos(), isEmpty);
     });

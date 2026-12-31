@@ -21,16 +21,18 @@ import '../../soporte/fakes.dart';
 void main() {
   late FakeDocumentoRepository repo;
   late FakeFirmaService firma;
+  late FakePdfAnotadoService pdf;
   late ExportarDocumentoAnotado exportar;
 
   setUp(() {
     repo = FakeDocumentoRepository();
     firma = FakeFirmaService();
+    pdf = FakePdfAnotadoService();
     exportar = ExportarDocumentoAnotado(
       repositorio: repo,
       almacenamiento: FakeFileStorageService(),
       imagen: FakeImageProcessingService(),
-      pdf: FakePdfAnotadoService(),
+      pdf: pdf,
     );
   });
 
@@ -187,5 +189,54 @@ void main() {
     expect(find.text('LEVEL CLEAR!'), findsOneWidget);
     expect(repo.documentos, hasLength(1));
     expect(repo.documentos.single.paginas, 2);
+  });
+
+  Future<void> escribir(WidgetTester tester) async {
+    await tester.tap(find.text('TEXTO'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Firmado aqui');
+    await tester.tap(find.text('ANADIR'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('si falla el guardado se conservan las anotaciones', (
+    tester,
+  ) async {
+    pantallaDeTelefono(tester);
+    await abrir(tester);
+    await escribir(tester);
+
+    pdf.error = StateError('disco lleno');
+    await tester.tap(find.text('GUARDAR PDF'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('NO SE PUDO GUARDAR'), findsOneWidget);
+    expect(find.text('GAME OVER'), findsNothing);
+    expect(find.text('Firmado aqui'), findsOneWidget);
+
+    // El aviso tapa el botón: se espera a que se cierre y se reintenta.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    pdf.error = null;
+    await tester.tap(find.text('GUARDAR PDF'));
+    await tester.pumpAndSettle();
+    expect(find.text('LEVEL CLEAR!'), findsOneWidget);
+    expect(pdf.ultimasAnotaciones, hasLength(1));
+  });
+
+  testWidgets('salir con anotaciones sin guardar pide confirmación', (
+    tester,
+  ) async {
+    pantallaDeTelefono(tester);
+    await abrir(tester);
+    await escribir(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('SALIR SIN GUARDAR?'), findsOneWidget);
+
+    await tester.tap(find.text('CANCELAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Firmado aqui'), findsOneWidget);
   });
 }

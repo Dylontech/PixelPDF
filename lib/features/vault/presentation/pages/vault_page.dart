@@ -472,8 +472,22 @@ class _TarjetaDocumento extends StatelessWidget {
           icon: Icons.delete,
           color: PixelColors.rojo,
           onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
             Navigator.of(context).pop();
-            await vault.eliminar(doc);
+            final borrar = await confirmarPixelDialogo(
+              context,
+              titulo: 'BORRAR DOCUMENTO?',
+              mensaje: '${doc.nombre}\nEsta accion no se puede deshacer.',
+              confirmar: 'BORRAR',
+            );
+            if (!borrar) return;
+            try {
+              await vault.eliminar(doc);
+            } catch (_) {
+              messenger.showSnackBar(
+                const SnackBar(content: Text('NO SE PUDO BORRAR EL DOCUMENTO')),
+              );
+            }
           },
         ),
         PixelButton(

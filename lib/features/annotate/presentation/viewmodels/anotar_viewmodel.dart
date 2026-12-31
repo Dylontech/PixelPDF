@@ -38,6 +38,7 @@ class AnotarViewModel extends ChangeNotifier {
   bool exportando = false;
   String? error;
 
+  bool _modificado = false;
   int _contador = 0;
   bool _disposed = false;
 
@@ -60,6 +61,7 @@ class AnotarViewModel extends ChangeNotifier {
   bool get hayPaginaSiguiente => paginaActual < paginas.length - 1;
   bool get puedeDeshacer => _historial.isNotEmpty;
   bool get ocupado => cargando || exportando;
+  bool get cambiosSinGuardar => _modificado && anotaciones.isNotEmpty;
 
   void _notificar() {
     if (!_disposed) notifyListeners();
@@ -174,6 +176,7 @@ class AnotarViewModel extends ChangeNotifier {
     if (actual == null) return;
     _registrarHistorial();
     anotaciones.removeWhere((a) => a.id == actual.id);
+    _modificado = true;
     seleccionadaId = null;
     _notificar();
   }
@@ -184,6 +187,7 @@ class AnotarViewModel extends ChangeNotifier {
     anotaciones
       ..clear()
       ..addAll(anterior);
+    _modificado = true;
     if (!anotaciones.any((a) => a.id == seleccionadaId)) seleccionadaId = null;
     _notificar();
   }
@@ -194,11 +198,13 @@ class AnotarViewModel extends ChangeNotifier {
     error = null;
     _notificar();
     try {
-      return await _exportar(
+      final documento = await _exportar(
         paginas: paginas,
         anotaciones: List.unmodifiable(anotaciones),
         nombre: _nombreSalida(),
       );
+      _modificado = false;
+      return documento;
     } catch (_) {
       error = 'NO SE PUDO GUARDAR';
       return null;
@@ -210,6 +216,7 @@ class AnotarViewModel extends ChangeNotifier {
 
   void _agregar(Anotacion anotacion) {
     anotaciones.add(anotacion);
+    _modificado = true;
     seleccionadaId = anotacion.id;
     _notificar();
   }
@@ -218,6 +225,7 @@ class AnotarViewModel extends ChangeNotifier {
     final indice = anotaciones.indexWhere((a) => a.id == actualizada.id);
     if (indice < 0) return;
     anotaciones[indice] = actualizada;
+    _modificado = true;
     _notificar();
   }
 
