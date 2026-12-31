@@ -6,6 +6,9 @@ import 'package:pixel_pvr/features/export/data/services/pdf_export_service.dart'
 import 'package:pixel_pvr/features/vault/domain/entities/documento_escaneado.dart';
 import 'package:pixel_pvr/features/vault/domain/repositories/documento_repository.dart';
 
+/// Devuelve los bytes ya procesados de una página.
+typedef CargarPagina = Future<Uint8List> Function(int indice);
+
 /// Caso de uso: convierte → guarda archivo → guarda miniatura → registra.
 class ExportarDocumento {
   ExportarDocumento({
@@ -20,32 +23,32 @@ class ExportarDocumento {
   final ImageProcessingService imagen;
   final PdfExportService pdf;
 
+  /// Las páginas se piden de una en una para no tenerlas todas en memoria.
   Future<DocumentoEscaneado> call({
-    required List<Uint8List> imagenesProcesadas,
+    required int totalPaginas,
+    required CargarPagina cargarPagina,
     required String nombre,
     required FormatoExportacion formato,
     required FiltroImagen filtro,
   }) async {
-    if (imagenesProcesadas.isEmpty) {
-      throw ArgumentError('Se necesita al menos una imagen');
-    }
-    // JPG y PNG son un único archivo: no representan un documento con varias
-    // páginas. La presentación ya lo impide; esto es la red de seguridad.
-    if (formato != FormatoExportacion.pdf && imagenesProcesadas.length > 1) {
-      throw ArgumentError('JPG y PNG solo admiten una pagina');
-    }
-
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    final primera = imagenesProcesadas.first;
 
-    final salida = await generar(imagenesProcesadas, formato);
+    // La miniatura es siempre la primera página, como en el flujo anotado.
+    late final Uint8List miniatura;
+    final salida = await generar(
+      totalPaginas: totalPaginas,
+      formato: formato,
+      cargarPagina: (i) async {
+        final bytes = await cargarPagina(i);
+        if (i == 0) miniatura = await imagen.miniatura(bytes);
+        return bytes;
+      },
+    );
 
     final rutaArchivo = await almacenamiento.guardar(
       '$id.${formato.extension}',
       salida,
     );
-    // La miniatura es siempre la primera página, como en el flujo anotado.
-    final miniatura = await imagen.miniatura(primera);
     final rutaMiniatura = await almacenamiento.guardar(
       '${id}_thumb.jpg',
       miniatura,
@@ -60,35 +63,36 @@ class ExportarDocumento {
       formato: formato,
       filtro: filtro,
       tamanoBytes: salida.length,
-      paginas: imagenesProcesadas.length,
+      paginas: totalPaginas,
     );
     await repositorio.guardar(documento);
     return documento;
   }
 
-  Future<Uint8List> generar(
-    List<Uint8List> imagenesProcesadas,
-    FormatoExportacion formato,
-  ) async {
-    if (imagenesProcesadas.isEmpty ||
-        (formato != FormatoExportacion.pdf && imagenesProcesadas.length > 1)) {
-      throw ArgumentError('JPG y PNG solo admiten una pagina');
+  Future<Uint8List> generar({
+    required int totalPaginas,
+    required CargarPagina cargarPagina,
+    required FormatoExportacion formato,
+  }) async {
+    if (totalPaginas < 1) {
+      throw ArgumentError('Se necesita al menos una imagen');
     }
-    final primera = imagenesProcesadas.first;
-    Uint8List salida;
-    if (formato == FormatoExportacion.pdf) {
-      // El PDF se arma con JPG dentro: el paquete `pdf` sólo acepta imágenes
-      // en JPEG o PNG crudo, no cualquier PNG paletizado. Una página por
-      // imagen, conservando el orden.
-      final jpgs = <Uint8List>[];
-      for (final bytes in imagenesProcesadas) {
-        jpgs.add(await imagen.codificar(bytes, FormatoExportacion.jpg));
+    // JPG y PNG son un único archivo: no representan un documento con varias
+    // páginas. La presentación ya lo impide; esto es la red de seguridad.
+    if (formato != FormatoExportacion.pdf) {
+      if (totalPaginas > 1) {
+        throw ArgumentError('JPG y PNG solo admiten una pagina');
       }
-      salida = await pdf.crearPdf(jpgs);
-    } else {
-      salida = await imagen.codificar(primera, formato);
+      return imagen.codificar(await cargarPagina(0), formato);
     }
-
-    return salida;
+    // El PDF se arma con JPG dentro: el paquete `pdf` sólo acepta imágenes en
+    // JPEG o PNG crudo, no cualquier PNG paletizado.
+    final jpgs = <Uint8List>[];
+    for (var i = 0; i < totalPaginas; i++) {
+      jpgs.add(
+        await imagen.codificar(await cargarPagina(i), FormatoExportacion.jpg),
+      );
+    }
+    return pdf.crearPdf(jpgs);
   }
 }

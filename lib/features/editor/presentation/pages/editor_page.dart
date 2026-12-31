@@ -217,13 +217,41 @@ class _EditorView extends StatelessWidget {
                           if (vm.error != null && vm.vista == null)
                             Padding(
                               padding: const EdgeInsets.all(12),
-                              child: Text(
-                                vm.error!,
-                                textAlign: TextAlign.center,
-                                style: PixelTheme.titulo(
-                                  size: 10,
-                                  color: PixelColors.rojo,
-                                ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    vm.error!,
+                                    textAlign: TextAlign.center,
+                                    style: PixelTheme.titulo(
+                                      size: 10,
+                                      color: PixelColors.rojo,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 10,
+                                    children: [
+                                      PixelButton(
+                                        label: 'REINTENTAR',
+                                        icon: Icons.refresh,
+                                        onPressed: ocupado
+                                            ? null
+                                            : vm.reintentarPagina,
+                                      ),
+                                      if (vm.esMultipagina)
+                                        PixelButton(
+                                          label: 'QUITAR PAGINA',
+                                          icon: Icons.delete,
+                                          color: PixelColors.rojo,
+                                          onPressed: ocupado
+                                              ? null
+                                              : vm.quitarPagina,
+                                        ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
                           if (ocupado)

@@ -17,6 +17,10 @@ class ExportarDocumentoAnotado {
     required this.pdf,
   });
 
+  /// Hasta aquí las páginas se insertan sin pérdida. Con más, el paquete `pdf`
+  /// necesitaría unos 6 MB de memoria por página, así que van en JPG.
+  static const int maxPaginasSinPerdida = 10;
+
   final DocumentoRepository repositorio;
   final FileStorageService almacenamiento;
   final ImageProcessingService imagen;
@@ -33,7 +37,9 @@ class ExportarDocumentoAnotado {
 
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final salida = await pdf.componer(
-      paginas: paginas,
+      paginas: paginas.length <= maxPaginasSinPerdida
+          ? paginas
+          : [for (final pagina in paginas) await _enJpg(pagina)],
       anotaciones: anotaciones,
       titulo: nombre,
     );
@@ -61,4 +67,12 @@ class ExportarDocumentoAnotado {
     await repositorio.guardar(documento);
     return documento;
   }
+
+  Future<PaginaDocumento> _enJpg(PaginaDocumento pagina) async =>
+      PaginaDocumento(
+        png: await imagen.codificar(pagina.png, FormatoExportacion.jpg),
+        ancho: pagina.ancho,
+        alto: pagina.alto,
+        anchoPt: pagina.anchoPt,
+      );
 }

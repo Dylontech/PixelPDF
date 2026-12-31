@@ -39,6 +39,7 @@ class AnotarViewModel extends ChangeNotifier {
   String? error;
 
   bool _modificado = false;
+  bool _arrastreNuevo = false;
   int _contador = 0;
   bool _disposed = false;
 
@@ -70,7 +71,14 @@ class AnotarViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _liberarPaginas();
     super.dispose();
+  }
+
+  void _liberarPaginas() {
+    for (final pagina in paginas) {
+      pagina.liberar();
+    }
   }
 
   Future<void> cargar() async {
@@ -89,6 +97,8 @@ class AnotarViewModel extends ChangeNotifier {
           ? 'NO SE PUDO LEER EL PDF'
           : 'NO SE PUDO LEER LA IMAGEN';
     }
+    // Se salió de la pantalla mientras cargaba.
+    if (_disposed) _liberarPaginas();
     cargando = false;
     _notificar();
   }
@@ -159,15 +169,27 @@ class AnotarViewModel extends ChangeNotifier {
     );
   }
 
+  /// Cada arrastre es un único paso de deshacer. El estado previo se registra
+  /// con el primer movimiento, para que un toque sin mover no deje un paso vacío.
+  void iniciarArrastre() => _arrastreNuevo = true;
+
+  void _registrarArrastre() {
+    if (!_arrastreNuevo) return;
+    _arrastreNuevo = false;
+    _registrarHistorial();
+  }
+
   void moverSeleccion(double dx, double dy) {
     final actual = seleccionada;
     if (actual == null) return;
+    _registrarArrastre();
     _reemplazar(actual.conZona(actual.zona.desplazar(dx, dy)));
   }
 
   void redimensionarSeleccion(double dw, double dh) {
     final actual = seleccionada;
     if (actual == null) return;
+    _registrarArrastre();
     _reemplazar(actual.conZona(actual.zona.redimensionar(dw, dh)));
   }
 

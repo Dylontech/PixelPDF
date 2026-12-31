@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pixel_pvr/features/annotate/domain/entities/fuente_documento.dart';
@@ -53,20 +55,33 @@ class _AbrirPdfExternoState extends State<AbrirPdfExterno> {
           continue;
         }
         if (archivo == null || !mounted) break;
-        widget.navigatorKey.currentState?.push(
-          MaterialPageRoute<void>(
-            builder: (_) => VisorPdfPage(
-              fuente: FuenteDocumento.deBytes(
-                nombre: archivo!['nombre'] as String,
-                formato: FormatoEntrada.pdf,
-                bytes: archivo['bytes'] as Uint8List,
+        final nombre = archivo['nombre'] as String;
+        final ruta = archivo['ruta'] as String;
+        widget.navigatorKey.currentState
+            ?.push(
+              MaterialPageRoute<void>(
+                builder: (_) => VisorPdfPage(
+                  fuente: FuenteDocumento.deRuta(
+                    nombre: nombre,
+                    formato: FormatoEntrada.pdf,
+                    ruta: ruta,
+                  ),
+                ),
               ),
-            ),
-          ),
-        );
+            )
+            .whenComplete(() => _borrarCopia(ruta));
       }
     } finally {
       _leyendo = false;
+    }
+  }
+
+  /// Android deja una copia temporal del PDF; sobra al cerrar el visor.
+  void _borrarCopia(String ruta) {
+    try {
+      File(ruta).deleteSync();
+    } on FileSystemException {
+      // Android limpia los restos antiguos la próxima vez que se abra un PDF.
     }
   }
 

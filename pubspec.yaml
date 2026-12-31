@@ -61,6 +61,13 @@ flutter:
     - assets/fonts/
     - assets/Logo/
 
+  # Texto añadido a los documentos: la vista previa usa esta familia y el PDF
+  # incrusta el mismo archivo, para que ambos coincidan.
+  fonts:
+    - family: TextoDocumento
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+
 # Iconos de lanzador a partir del logo provisional de assets/Logo/.
 # Se regeneran con:  dart run flutter_launcher_icons
 # (el logo es un JPG con fondo blanco; para un icono con transparencia hay que

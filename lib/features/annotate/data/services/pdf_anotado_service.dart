@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pixel_pvr/features/annotate/domain/entities/anotacion.dart';
@@ -14,8 +13,13 @@ import 'package:pixel_pvr/features/annotate/domain/entities/pagina_documento.dar
 class PdfAnotadoService {
   const PdfAnotadoService();
 
-  /// Ancho de referencia de la página de salida en puntos (A4). El alto se
-  /// calcula con la proporción real de cada página.
+  /// Fuente de los textos. Es la misma que usa la vista previa (familia
+  /// [familiaTexto]), para que lo guardado coincida con lo que se ve.
+  static const String rutaFuente = 'assets/fonts/Roboto-Regular.ttf';
+  static const String familiaTexto = 'TextoDocumento';
+
+  /// Ancho en puntos (A4) para las páginas sin tamaño propio, como las
+  /// imágenes. El alto se calcula con la proporción real de cada página.
   static const double anchoPaginaPt = 595.28;
 
   Future<Uint8List> componer({
@@ -25,14 +29,19 @@ class PdfAnotadoService {
   }) async {
     final documento = pw.Document(title: titulo, creator: 'PixelPDF');
 
+    final fuente = anotaciones.any((a) => a is AnotacionTexto)
+        ? pw.Font.ttf(await rootBundle.load(rutaFuente))
+        : null;
+
     for (var i = 0; i < paginas.length; i++) {
       final pagina = paginas[i];
-      final altoPt = anchoPaginaPt / pagina.relacionAspecto;
+      final anchoPt = pagina.anchoPt ?? anchoPaginaPt;
+      final altoPt = anchoPt / pagina.relacionAspecto;
       final imagen = pw.MemoryImage(pagina.png);
 
       documento.addPage(
         pw.Page(
-          pageFormat: PdfPageFormat(anchoPaginaPt, altoPt),
+          pageFormat: PdfPageFormat(anchoPt, altoPt),
           margin: pw.EdgeInsets.zero,
           build: (_) => pw.Stack(
             children: [
@@ -42,7 +51,7 @@ class PdfAnotadoService {
                 left: 0,
                 top: 0,
                 child: pw.Container(
-                  width: anchoPaginaPt,
+                  width: anchoPt,
                   height: altoPt,
                   color: PdfColors.white,
                 ),
@@ -52,13 +61,14 @@ class PdfAnotadoService {
                 top: 0,
                 child: pw.Image(
                   imagen,
-                  width: anchoPaginaPt,
+                  width: anchoPt,
                   height: altoPt,
                   fit: pw.BoxFit.fill,
                 ),
               ),
               for (final anotacion in anotaciones)
-                if (anotacion.pagina == i) _widget(anotacion, altoPt),
+                if (anotacion.pagina == i)
+                  _widget(anotacion, anchoPt, altoPt, fuente),
             ],
           ),
         ),
@@ -68,30 +78,38 @@ class PdfAnotadoService {
     return documento.save();
   }
 
-  pw.Widget _widget(Anotacion anotacion, double altoPt) {
+  pw.Widget _widget(
+    Anotacion anotacion,
+    double anchoPt,
+    double altoPt,
+    pw.Font? fuente,
+  ) {
     final zona = anotacion.zona;
 
     return pw.Positioned(
-      left: zona.left * anchoPaginaPt,
+      left: zona.left * anchoPt,
       top: zona.top * altoPt,
       child: switch (anotacion) {
         AnotacionTexto(:final texto, :final tamanoRelativo, :final color) =>
           pw.Container(
-            width: zona.width * anchoPaginaPt,
+            width: zona.width * anchoPt,
             height: zona.height * altoPt,
             alignment: pw.Alignment.topLeft,
-            child: pw.Text(
-              texto,
-              style: pw.TextStyle(
-                font: pw.Font.helvetica(),
-                fontSize: tamanoRelativo * altoPt,
-                color: _colorPdf(color),
+            // Recorta lo que no cabe, igual que la vista previa.
+            child: pw.ClipRect(
+              child: pw.Text(
+                texto,
+                style: pw.TextStyle(
+                  font: fuente,
+                  fontSize: tamanoRelativo * altoPt,
+                  color: _colorPdf(color),
+                ),
               ),
             ),
           ),
         AnotacionFirma(:final png) => pw.Image(
           pw.MemoryImage(png),
-          width: zona.width * anchoPaginaPt,
+          width: zona.width * anchoPt,
           height: zona.height * altoPt,
           fit: pw.BoxFit.contain,
         ),
@@ -101,7 +119,7 @@ class PdfAnotadoService {
 
   PdfColor _colorPdf(ColorAnotacion color) => switch (color) {
     ColorAnotacion.negro => PdfColors.black,
-    ColorAnotacion.azul => PdfColors.blue800,
+    ColorAnotacion.azul => const PdfColor.fromInt(0xFF1543C4),
     ColorAnotacion.rojo => PdfColors.red800,
   };
 }

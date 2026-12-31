@@ -239,4 +239,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Firmado aqui'), findsOneWidget);
   });
+
+  testWidgets('deshacer tras arrastrar devuelve el texto a su sitio', (
+    tester,
+  ) async {
+    pantallaDeTelefono(tester);
+    await abrir(tester);
+    await escribir(tester);
+    final antes = tester.getTopLeft(find.text('Firmado aqui'));
+
+    await tester.drag(find.text('Firmado aqui'), const Offset(30, 60));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Firmado aqui')), isNot(antes));
+
+    await tester.tap(find.byIcon(Icons.undo));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Firmado aqui')), antes);
+  });
 }

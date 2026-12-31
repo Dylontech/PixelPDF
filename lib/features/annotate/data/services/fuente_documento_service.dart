@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -75,6 +76,26 @@ double dpiAjustado(
   return elegido.clamp(minimo, objetivo);
 }
 
+const String _prefijoTemporal = 'pixel_paginas_';
+
+/// Borra las páginas que dejó un cierre inesperado. Solo las de hace más de un
+/// día: otra ventana de la app podría estar usando las recientes.
+Future<void> limpiarPaginasTemporales() async {
+  final limite = DateTime.now().subtract(const Duration(days: 1));
+  try {
+    await for (final entrada in Directory.systemTemp.list()) {
+      if (entrada is! Directory) continue;
+      final nombre = entrada.path.split('/').last;
+      if (!nombre.startsWith(_prefijoTemporal)) continue;
+      if ((await entrada.stat()).modified.isBefore(limite)) {
+        await entrada.delete(recursive: true);
+      }
+    }
+  } on FileSystemException {
+    // Limpieza oportunista: nunca debe impedir que la app arranque.
+  }
+}
+
 /// Convierte la fuente (PDF o imagen) en páginas PNG anotables.
 class FuenteDocumentoService {
   const FuenteDocumentoService({
@@ -95,15 +116,31 @@ class FuenteDocumentoService {
   Future<List<PaginaDocumento>> desdePdf(Uint8List bytes) async {
     final dpi = await _dpiDelDocumento(bytes);
     final paginas = <PaginaDocumento>[];
+    Directory? carpeta;
 
-    await for (final raster in _rasterizar(bytes, dpi: dpi)) {
-      final png = await compute(
-        _normalizarRaster,
-        _DatosRaster(raster.pixels, raster.width, raster.height),
-      );
-      paginas.add(
-        PaginaDocumento(png: png, ancho: raster.width, alto: raster.height),
-      );
+    try {
+      await for (final raster in _rasterizar(bytes, dpi: dpi)) {
+        final png = await compute(
+          _normalizarRaster,
+          _DatosRaster(raster.pixels, raster.width, raster.height),
+        );
+        carpeta ??= await Directory.systemTemp.createTemp(_prefijoTemporal);
+        final archivo = File('${carpeta.path}/${paginas.length}.png');
+        await archivo.writeAsBytes(png);
+        paginas.add(
+          PaginaDocumento.enDisco(
+            ruta: archivo.path,
+            ancho: raster.width,
+            alto: raster.height,
+            anchoPt: raster.width * 72 / dpi,
+          ),
+        );
+      }
+    } catch (_) {
+      for (final pagina in paginas) {
+        pagina.liberar();
+      }
+      rethrow;
     }
 
     return paginas;

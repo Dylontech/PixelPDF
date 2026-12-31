@@ -87,6 +87,13 @@ class FakeImageProcessingService extends ImageProcessingService {
   }
 
   @override
+  Future<Uint8List> ajustar(
+    Uint8List bytes,
+    double brillo,
+    double contraste,
+  ) async => Uint8List.fromList([...bytes, 0xBB]);
+
+  @override
   Future<Uint8List> codificar(
     Uint8List bytes,
     FormatoExportacion formato,

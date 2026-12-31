@@ -158,6 +158,7 @@ class _AnotarView extends StatelessWidget {
                     anotaciones: vm.anotacionesPagina,
                     seleccionadaId: vm.seleccionadaId,
                     onSeleccionar: vm.seleccionar,
+                    onIniciarArrastre: vm.iniciarArrastre,
                     onMover: vm.moverSeleccion,
                     onRedimensionar: vm.redimensionarSeleccion,
                     onEliminar: vm.eliminarSeleccion,

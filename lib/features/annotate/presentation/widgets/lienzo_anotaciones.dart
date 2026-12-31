@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:pixel_pvr/core/theme/pixel_colors.dart';
 import 'package:pixel_pvr/core/widgets/pixel_box.dart';
+import 'package:pixel_pvr/features/annotate/data/services/pdf_anotado_service.dart';
 import 'package:pixel_pvr/features/annotate/domain/entities/anotacion.dart';
 import 'package:pixel_pvr/features/annotate/domain/entities/pagina_documento.dart';
 import 'package:pixel_pvr/features/annotate/presentation/widgets/dialogos_anotacion.dart';
@@ -21,6 +22,7 @@ class LienzoAnotaciones extends StatelessWidget {
     required this.anotaciones,
     required this.seleccionadaId,
     required this.onSeleccionar,
+    required this.onIniciarArrastre,
     required this.onMover,
     required this.onRedimensionar,
     required this.onEliminar,
@@ -30,6 +32,7 @@ class LienzoAnotaciones extends StatelessWidget {
   final List<Anotacion> anotaciones;
   final String? seleccionadaId;
   final ValueChanged<String?> onSeleccionar;
+  final VoidCallback onIniciarArrastre;
   final DeltaCallback onMover;
   final DeltaCallback onRedimensionar;
   final VoidCallback onEliminar;
@@ -89,6 +92,7 @@ class LienzoAnotaciones extends StatelessWidget {
                       altoPagina: alto,
                       seleccionada: anotacion.id == seleccionadaId,
                       onSeleccionar: () => onSeleccionar(anotacion.id),
+                      onIniciarArrastre: onIniciarArrastre,
                       onMover: onMover,
                       onRedimensionar: onRedimensionar,
                       onEliminar: onEliminar,
@@ -110,6 +114,7 @@ class _AnotacionWidget extends StatelessWidget {
     required this.altoPagina,
     required this.seleccionada,
     required this.onSeleccionar,
+    required this.onIniciarArrastre,
     required this.onMover,
     required this.onRedimensionar,
     required this.onEliminar,
@@ -120,6 +125,7 @@ class _AnotacionWidget extends StatelessWidget {
   final double altoPagina;
   final bool seleccionada;
   final VoidCallback onSeleccionar;
+  final VoidCallback onIniciarArrastre;
   final DeltaCallback onMover;
   final DeltaCallback onRedimensionar;
   final VoidCallback onEliminar;
@@ -142,8 +148,11 @@ class _AnotacionWidget extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onSeleccionar,
-              onPanUpdate: (detalle) {
+              onPanStart: (_) {
                 if (!seleccionada) onSeleccionar();
+                onIniciarArrastre();
+              },
+              onPanUpdate: (detalle) {
                 onMover(
                   detalle.delta.dx / anchoPagina,
                   detalle.delta.dy / altoPagina,
@@ -175,6 +184,7 @@ class _AnotacionWidget extends StatelessWidget {
               child: _Tirador(
                 color: PixelColors.verde,
                 icon: Icons.open_in_full,
+                onInicio: onIniciarArrastre,
                 onDelta: (dx, dy) =>
                     onRedimensionar(dx / anchoPagina, dy / altoPagina),
               ),
@@ -190,10 +200,13 @@ class _AnotacionWidget extends StatelessWidget {
       alignment: Alignment.topLeft,
       child: Text(
         texto,
+        // Sin la escala de texto del sistema: el tamaño depende de la página.
+        textScaler: TextScaler.noScaling,
         style: TextStyle(
+          inherit: false,
+          fontFamily: PdfAnotadoService.familiaTexto,
           color: colorDeAnotacion(color),
           fontSize: tamanoRelativo * altoPagina,
-          height: 1.1,
         ),
       ),
     ),
@@ -207,12 +220,14 @@ class _Tirador extends StatelessWidget {
     required this.color,
     required this.icon,
     this.onTap,
+    this.onInicio,
     this.onDelta,
   });
 
   final Color color;
   final IconData icon;
   final VoidCallback? onTap;
+  final VoidCallback? onInicio;
   final DeltaCallback? onDelta;
 
   @override
@@ -222,6 +237,7 @@ class _Tirador extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
+      onPanStart: arrastre == null ? null : (_) => onInicio?.call(),
       onPanUpdate: arrastre == null
           ? null
           : (detalle) => arrastre(detalle.delta.dx, detalle.delta.dy),

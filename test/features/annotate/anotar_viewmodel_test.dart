@@ -156,6 +156,28 @@ void main() {
       expect(otra.zona, antes);
     });
 
+    test('un arrastre completo se deshace en un solo paso', () async {
+      final vm = crear();
+      await vm.cargar();
+      vm.agregarTexto('Uno');
+      final antes = vm.seleccionada!.zona;
+
+      vm.iniciarArrastre();
+      vm.moverSeleccion(0.05, 0);
+      vm.moverSeleccion(0.05, 0);
+      vm.iniciarArrastre();
+      vm.redimensionarSeleccion(-0.1, 0);
+      vm.iniciarArrastre(); // un toque sin mover no añade ningún paso
+
+      vm.deshacer();
+      expect(vm.seleccionada!.zona.width, antes.width);
+      expect(vm.seleccionada!.zona.left, closeTo(antes.left + 0.1, 1e-9));
+      vm.deshacer();
+      expect(vm.seleccionada!.zona, antes);
+      vm.deshacer();
+      expect(vm.anotaciones, isEmpty);
+    });
+
     test('eliminar y deshacer devuelven el estado anterior', () async {
       final vm = crear();
       await vm.cargar();

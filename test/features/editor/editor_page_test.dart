@@ -194,4 +194,43 @@ void main() {
     expect(find.text('SALIR SIN GUARDAR?'), findsNothing);
     expect(find.byType(BackButton), findsNothing);
   });
+
+  testWidgets('una página ilegible ofrece reintentar y quitarla', (
+    tester,
+  ) async {
+    pantallaDeTelefono(tester);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ImageProcessingService>(
+            create: (_) => _PngImageProcessing(),
+          ),
+          Provider<ExportarDocumento>(
+            create: (_) => ExportarDocumento(
+              repositorio: FakeDocumentoRepository(),
+              almacenamiento: FakeFileStorageService(),
+              imagen: FakeImageProcessingService(),
+              pdf: FakePdfExportService(),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: PixelTheme.build(),
+          home: EditorPage(
+            rutasImagen: const ['rota', 'buena'],
+            leerArchivo: (ruta) async =>
+                ruta == 'rota' ? throw StateError('rota') : pngFalso(),
+          ),
+        ),
+      ),
+    );
+    await asentar(tester);
+    expect(find.text('REINTENTAR'), findsOneWidget);
+
+    await tester.tap(find.text('QUITAR PAGINA'));
+    await asentar(tester);
+
+    expect(find.text('REINTENTAR'), findsNothing);
+    expect(find.textContaining('PAGINA 1/'), findsNothing);
+  });
 }

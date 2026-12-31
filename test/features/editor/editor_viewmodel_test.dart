@@ -262,5 +262,95 @@ void main() {
       expect(vm.vista, isNull);
       expect(await vm.exportar(), isNull);
     });
+
+    test('una página ilegible se puede quitar y entonces se exporta', () async {
+      await vm.iniciar();
+      await vm.agregarRutas(['${temporal.path}/no-existe.jpg']);
+
+      await vm.quitarPagina();
+
+      expect(vm.totalPaginas, 1);
+      expect(vm.error, isNull);
+      expect(vm.rutaActual, imagenA.path);
+      expect((await vm.exportar())?.paginas, 1);
+    });
+
+    test('la única página no se puede quitar', () async {
+      await vm.iniciar();
+      await vm.quitarPagina();
+      expect(vm.totalPaginas, 1);
+    });
+
+    test('reintentar recupera una página que falló', () async {
+      final ruta = '${temporal.path}/tardia.jpg';
+      final tardia = crear(ruta);
+      await tardia.iniciar();
+      expect(tardia.error, isNotNull);
+
+      File(ruta).writeAsBytesSync([8]);
+      await tardia.reintentarPagina();
+
+      expect(tardia.error, isNull);
+      expect(tardia.vista, [8, FiltroImagen.colorOptimizado.index]);
+      tardia.dispose();
+    });
+
+    test('si falla al exportar se muestra la página culpable', () async {
+      final ruta = '${temporal.path}/desaparece.jpg';
+      File(ruta).writeAsBytesSync([9]);
+      final editor = EditorViewModel(
+        rutas: [imagenA.path, ruta],
+        exportarDocumento: ExportarDocumento(
+          repositorio: FakeDocumentoRepository(),
+          almacenamiento: FakeFileStorageService(),
+          imagen: procesamiento,
+          pdf: FakePdfExportService(),
+        ),
+        procesamiento: procesamiento,
+      );
+      await editor.iniciar();
+      File(ruta).deleteSync();
+
+      expect(await editor.exportar(), isNull);
+      expect(editor.paginaActual, 1);
+      expect(editor.error, 'NO SE PUDO CARGAR LA IMAGEN');
+      editor.dispose();
+    });
+
+    test(
+      'las páginas lejanas se liberan sin perder filtro ni ajustes',
+      () async {
+        final pdf = FakePdfExportService();
+        final editor = EditorViewModel(
+          rutas: List.filled(6, imagenA.path),
+          exportarDocumento: ExportarDocumento(
+            repositorio: FakeDocumentoRepository(),
+            almacenamiento: FakeFileStorageService(),
+            imagen: procesamiento,
+            pdf: pdf,
+          ),
+          procesamiento: procesamiento,
+        );
+        await editor.iniciar();
+        await editor.seleccionarFiltro(FiltroImagen.pixelArt);
+        await editor.ajustar(1.2, 1.1);
+        final esperada = [1, 2, 3, FiltroImagen.pixelArt.index, 0xBB];
+        expect(editor.vista, esperada);
+        for (var i = 1; i < 6; i++) {
+          await editor.irPagina(i);
+        }
+
+        // Exportar recalcula la página liberada con su filtro y sus ajustes.
+        expect((await editor.exportar())?.paginas, 6);
+        expect(pdf.paginasRecibidas.first, [...esperada, 0xAA]);
+
+        final antes = procesamiento.filtrosAplicados;
+        await editor.irPagina(0);
+        expect(procesamiento.filtrosAplicados, antes + 1);
+        expect(editor.vista, esperada);
+        expect(editor.brillo, 1.2);
+        editor.dispose();
+      },
+    );
   });
 }
