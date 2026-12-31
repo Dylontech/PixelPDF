@@ -16,6 +16,16 @@ String formatearTamano(int bytes) {
 String nombreDeArchivo(String nombre) =>
     nombre.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F]'), '_');
 
+/// Minúsculas y sin acentos, para que buscar "nomina" encuentre "Nómina".
+String normalizarBusqueda(String texto) {
+  const con = 'áàäâãéèëêíìïîóòöôõúùüûñç';
+  const sin = 'aaaaaeeeeiiiiooooouuuunc';
+  return texto.toLowerCase().split('').map((c) {
+    final i = con.indexOf(c);
+    return i < 0 ? c : sin[i];
+  }).join();
+}
+
 String nombreAutomatico(DateTime d) {
   String dos(int n) => n.toString().padLeft(2, '0');
   return 'SCAN_${d.year}${dos(d.month)}${dos(d.day)}_${dos(d.hour)}${dos(d.minute)}';

@@ -170,6 +170,11 @@ void main() {
     expect(find.text('INSERT COIN'), findsOneWidget);
   });
 
+  final campoDialogo = find.descendant(
+    of: find.byType(Dialog),
+    matching: find.byType(TextField),
+  );
+
   Future<void> abrirRenombrar(
     WidgetTester tester,
     FakeDocumentoRepository repo,
@@ -189,7 +194,7 @@ void main() {
     final repo = FakeDocumentoRepository(iniciales: [doc()]);
     await abrirRenombrar(tester, repo);
 
-    await tester.enterText(find.byType(TextField), '  Contrato piso.PDF ');
+    await tester.enterText(campoDialogo, '  Contrato piso.PDF ');
     await tester.pump();
     await tester.tap(find.text('GUARDAR'));
     await tester.pumpAndSettle();
@@ -205,11 +210,11 @@ void main() {
     final repo = FakeDocumentoRepository(iniciales: [doc()]);
     await abrirRenombrar(tester, repo);
 
-    await tester.enterText(find.byType(TextField), '   ');
+    await tester.enterText(campoDialogo, '   ');
     await tester.pump();
     await tester.tap(find.text('GUARDAR'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(campoDialogo, findsOneWidget);
 
     await tester.tap(find.text('CANCELAR'));
     await tester.pumpAndSettle();
@@ -222,7 +227,7 @@ void main() {
     final repo = FakeDocumentoRepository(iniciales: [doc()])
       ..fallaAlGuardar = true;
     await abrirRenombrar(tester, repo);
-    await tester.enterText(find.byType(TextField), 'Otro');
+    await tester.enterText(campoDialogo, 'Otro');
     await tester.pump();
     await tester.tap(find.text('GUARDAR'));
     await tester.pumpAndSettle();
@@ -247,6 +252,49 @@ void main() {
     await tester.tap(find.text('CERRAR'));
     await tester.pumpAndSettle();
     expect(find.text('OPCIONES'), findsNothing);
+  });
+
+  testWidgets('buscar filtra las tarjetas y se puede borrar la búsqueda', (
+    tester,
+  ) async {
+    _pantallaDeTelefono(tester);
+    final repo = FakeDocumentoRepository(
+      iniciales: [doc(), doc().conNombre('Contrato')],
+    );
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+    expect(find.text('DOCS x2'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'contr');
+    await tester.pumpAndSettle();
+    expect(find.text('DOCS 1/2'), findsOneWidget);
+    expect(find.text('Contrato'), findsOneWidget);
+    expect(find.text('SCAN_20261012_1930'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ningun documento'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Borrar busqueda'));
+    await tester.pumpAndSettle();
+    expect(find.text('DOCS x2'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('la lista cabe en horizontal con el teclado abierto', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2400, 1080);
+    tester.view.devicePixelRatio = 3.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 700);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(FakeDocumentoRepository(iniciales: [doc()])));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('cancelar el borrado conserva el documento', (tester) async {
